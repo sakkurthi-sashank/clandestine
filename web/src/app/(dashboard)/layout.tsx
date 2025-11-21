@@ -9,7 +9,7 @@ import { useEffect } from "react";
 import { Spinner } from "@/components/ui/spinner";
 
 export default function MainLayout() {
-  const { data: session, isPending, error } = authClient.useSession();
+  const { data: session, isPending } = authClient.useSession();
   const router = useRouter();
 
   useEffect(() => {

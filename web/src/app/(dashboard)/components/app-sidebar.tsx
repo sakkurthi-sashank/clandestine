@@ -22,27 +22,19 @@ const data = {
       icon: IconLayoutDashboard,
       active: false,
     },
-    {
-      title: "File Uploads",
-      href: "/uploads",
-      icon: IconFile,
-      active: false,
-    },
   ],
 };
 
 export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
   const pathname = usePathname();
 
-  const dataWithActiveStates = React.useMemo(() => {
-    return {
-      ...data,
-      navMain: data.navMain.map((item) => ({
-        ...item,
-        active: item.href === pathname,
-      })),
-    };
-  }, [pathname]);
+  const dataWithActiveStates = {
+    ...data,
+    navMain: data.navMain.map((item) => ({
+      ...item,
+      active: item.href === pathname,
+    })),
+  };
 
   return (
     <Sidebar collapsible="offcanvas" {...props}>
