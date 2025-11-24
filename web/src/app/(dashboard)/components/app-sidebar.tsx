@@ -38,7 +38,7 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
 
   return (
     <Sidebar collapsible="offcanvas" {...props}>
-      <SidebarHeader className="flex h-(--header-height) w-full flex-row items-center justify-between border-b">
+      <SidebarHeader className="flex h-(--header-height) w-full flex-row items-center justify-between">
         <div></div>
         <SidebarTrigger className="-ml-1" />
       </SidebarHeader>
