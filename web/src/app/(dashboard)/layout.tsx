@@ -1,14 +1,18 @@
 "use client";
 
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
-import { AppSidebar } from "./components/app-sidebar";
+import { AppSidebar } from "./_components/sidebar/app-sidebar";
 import { authClient } from "@/lib/auth-client";
 import { useRouter } from "next/navigation";
-import { SiteHeader } from "./components/site-header";
+import { SiteHeader } from "./_components/sidebar/site-header";
 import { useEffect } from "react";
 import { Spinner } from "@/components/ui/spinner";
 
-export default function MainLayout() {
+export default function MainLayout({
+  children,
+}: {
+  children: React.ReactNode;
+}) {
   const { data: session, isPending } = authClient.useSession();
   const router = useRouter();
 
@@ -43,6 +47,7 @@ export default function MainLayout() {
         <AppSidebar variant="sidebar" />
         <SidebarInset>
           <SiteHeader />
+          {children}
         </SidebarInset>
       </SidebarProvider>
     </>

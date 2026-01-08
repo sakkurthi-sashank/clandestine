@@ -1,7 +1,5 @@
-import { prisma } from "@/services/db";
-
 export default async function Home() {
-  const data = await prisma.user.findMany();
-
-  return <div>{JSON.stringify(data)}</div>;
+  return (
+    <div className="flex h-full w-full items-center justify-center px-4 py-6"></div>
+  );
 }
