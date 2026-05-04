@@ -105,7 +105,7 @@ export function ResetPasswordForm({
   if (tokenError) {
     return (
       <div className={cn("flex flex-col gap-6", className)} {...props}>
-        <Card className="border-0">
+        <Card>
           <CardHeader className="gap-1 text-left">
             <CardTitle className="text-2xl font-semibold">
               Invalid or expired link
@@ -141,7 +141,7 @@ export function ResetPasswordForm({
   if (isSuccess) {
     return (
       <div className={cn("flex flex-col gap-6", className)} {...props}>
-        <Card className="border-0">
+        <Card>
           <CardHeader className="gap-1 text-left">
             <CardTitle className="text-2xl font-semibold">
               Password reset successful
@@ -168,7 +168,7 @@ export function ResetPasswordForm({
 
   return (
     <div className={cn("flex flex-col gap-6", className)} {...props}>
-      <Card className="border-0">
+      <Card>
         <CardHeader className="gap-1 text-left">
           <CardTitle className="text-2xl font-semibold">
             Set new password

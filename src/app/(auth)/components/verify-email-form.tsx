@@ -19,7 +19,7 @@ export function VerifyEmailForm({
 }: React.ComponentProps<"div"> & { email?: string }) {
   return (
     <div className={cn("flex flex-col gap-6", className)} {...props}>
-      <Card className="border-0">
+      <Card>
         <CardHeader className="gap-1 text-left">
           <CardTitle className="text-2xl font-semibold">
             Verify your email
