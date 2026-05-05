@@ -8,9 +8,11 @@ import {
   Sidebar,
   SidebarContent,
   SidebarFooter,
+  SidebarHeader,
 } from "@/components/ui/sidebar";
 import { usePathname } from "next/navigation";
 import { FolderKanban, Home } from "lucide-react";
+import { BrandLogo } from "@/components/brand-logo";
 
 const data = {
   navMain: [
@@ -40,6 +42,9 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
 
   return (
     <Sidebar collapsible="none" {...props}>
+      <SidebarHeader className="px-3 pt-4">
+        <BrandLogo width={140} height={34} />
+      </SidebarHeader>
       <SidebarContent>
         <NavMain items={dataWithActiveStates.navMain} />
       </SidebarContent>
