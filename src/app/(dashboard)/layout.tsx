@@ -40,7 +40,7 @@ export default function MainLayout({
   return (
     <>
       <SidebarProvider
-        className="bg-sidebar h-svh min-h-svh overflow-hidden md:p-1"
+        className="bg-sidebar h-svh min-h-svh overflow-hidden md:p-1.5"
         style={
           {
             "--sidebar-width": "16rem",
@@ -51,7 +51,7 @@ export default function MainLayout({
         <AppSidebar variant="sidebar" className="bg-sidebar h-full border-0" />
         <SidebarInset className="md:bg-sidebar h-full min-h-0 overflow-hidden md:rounded-xl md:p-[0.5px]">
           <div className="bg-background flex min-h-full flex-1 flex-col overflow-hidden md:rounded-[calc(var(--radius-xl)-0.5px)]">
-            <div className="bg-background/95 sticky top-0 z-40 mt-2 flex items-center px-3 md:hidden">
+            <div className="sticky top-0 z-40 mt-2 flex items-center px-3 md:hidden">
               <SidebarTrigger className="size-8" />
             </div>
             {children}
