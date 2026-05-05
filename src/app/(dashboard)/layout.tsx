@@ -49,8 +49,8 @@ export default function MainLayout({
         }
       >
         <AppSidebar variant="sidebar" className="bg-sidebar h-full border-0" />
-        <SidebarInset className="md:bg-sidebar h-full min-h-0 overflow-hidden md:rounded-xl md:p-[0.5px]">
-          <div className="bg-background flex min-h-full flex-1 flex-col overflow-hidden md:rounded-[calc(var(--radius-xl)-0.5px)]">
+        <SidebarInset className="md:bg-sidebar h-full min-h-0 overflow-hidden border md:rounded-xl">
+          <div className="bg-background flex min-h-full flex-1 flex-col overflow-hidden md:rounded-lg">
             <div className="sticky top-0 z-40 mt-2 flex items-center px-3 md:hidden">
               <SidebarTrigger className="size-8" />
             </div>

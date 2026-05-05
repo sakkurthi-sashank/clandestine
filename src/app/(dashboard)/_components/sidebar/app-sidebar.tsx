@@ -42,8 +42,8 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
 
   return (
     <Sidebar collapsible="none" {...props}>
-      <SidebarHeader className="px-3 pt-4">
-        <BrandLogo width={140} height={34} />
+      <SidebarHeader className="p-3">
+        <BrandLogo width={130} height={20} />
       </SidebarHeader>
       <SidebarContent>
         <NavMain items={dataWithActiveStates.navMain} />
