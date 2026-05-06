@@ -75,7 +75,7 @@ export function ForgotPasswordForm({
   if (isSuccess) {
     return (
       <div className={cn("flex flex-col gap-6", className)} {...props}>
-        <Card>
+        <Card className="border-0 bg-transparent shadow-none">
           <CardHeader className="gap-1 text-left">
             <CardTitle className="text-2xl font-semibold">
               Check your email
@@ -112,7 +112,7 @@ export function ForgotPasswordForm({
 
   return (
     <div className={cn("flex flex-col gap-6", className)} {...props}>
-      <Card>
+      <div className="flex flex-col gap-6 py-6">
         <CardHeader className="gap-1 text-left">
           <CardTitle className="text-2xl font-semibold">
             Reset your password
@@ -176,7 +176,7 @@ export function ForgotPasswordForm({
             </FieldGroup>
           </form>
         </CardContent>
-      </Card>
+      </div>
     </div>
   );
 }

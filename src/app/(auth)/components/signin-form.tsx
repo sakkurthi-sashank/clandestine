@@ -97,7 +97,7 @@ export function SignInForm({
 
   return (
     <div className={cn("flex flex-col gap-6", className)} {...props}>
-      <Card>
+      <Card className="border-0 bg-transparent shadow-none">
         <CardHeader className="gap-1 text-left">
           <CardTitle className="text-2xl font-semibold">
             Sign in to your account
@@ -120,7 +120,7 @@ export function SignInForm({
                 </Button>
               </Field>
 
-              <FieldSeparator className="*:data-[slot=field-separator-content]:bg-card">
+              <FieldSeparator className="*:data-[slot=field-separator-content]:bg-background">
                 Or continue with
               </FieldSeparator>
 
@@ -160,7 +160,7 @@ export function SignInForm({
                         </FieldLabel>
                         <Link
                           href="/forgot-password"
-                          className="text-foreground ml-auto text-sm underline-offset-4 hover:underline"
+                          className="text-foreground hover:text-primary ml-auto text-sm underline-offset-4 hover:underline"
                         >
                           Forgot your password?
                         </Link>

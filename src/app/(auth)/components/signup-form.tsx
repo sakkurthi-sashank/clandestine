@@ -103,7 +103,7 @@ export function SignUpForm({
 
   return (
     <div className={cn("flex flex-col gap-6", className)} {...props}>
-      <Card>
+      <Card className="border-0 bg-transparent shadow-none">
         <CardHeader className="gap-1 text-left">
           <CardTitle className="text-2xl font-semibold">
             Create your account
@@ -127,7 +127,7 @@ export function SignUpForm({
                 </Button>
               </Field>
 
-              <FieldSeparator className="*:data-[slot=field-separator-content]:bg-card">
+              <FieldSeparator className="*:data-[slot=field-separator-content]:bg-background">
                 Or continue with
               </FieldSeparator>
 
