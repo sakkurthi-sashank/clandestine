@@ -239,8 +239,8 @@ export function ResetPasswordForm({
                 )}
 
                 <Field>
-                  <Button type="submit" className="w-full" disabled={isLoading}>
-                    {isLoading ? "Resetting..." : "Reset Password"}
+                  <Button type="submit" className="w-full" loading={isLoading}>
+                    Reset Password
                   </Button>
                   <FieldDescription className="text-center">
                     <Link

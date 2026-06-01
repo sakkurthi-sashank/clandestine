@@ -159,8 +159,8 @@ export function ForgotPasswordForm({
                 )}
 
                 <Field>
-                  <Button type="submit" className="w-full" disabled={isLoading}>
-                    {isLoading ? "Sending..." : "Send Reset Link"}
+                  <Button type="submit" className="w-full" loading={isLoading}>
+                    Send Reset Link
                   </Button>
                   <FieldDescription className="text-center">
                     Remember your password?{" "}

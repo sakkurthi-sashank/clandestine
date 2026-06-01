@@ -189,8 +189,8 @@ export function SignInForm({
                 )}
 
                 <Field>
-                  <Button type="submit" className="w-full" disabled={isLoading}>
-                    {isLoading ? "Signing In..." : "Sign In"}
+                  <Button type="submit" className="w-full" loading={isLoading}>
+                    Sign In
                   </Button>
                   <FieldDescription className="text-center">
                     Don&apos;t have an account?{" "}

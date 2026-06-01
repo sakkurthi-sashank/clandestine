@@ -208,8 +208,8 @@ export function SignUpForm({
                 )}
 
                 <Field>
-                  <Button type="submit" className="w-full" disabled={isLoading}>
-                    {isLoading ? "Signing Up..." : "Sign Up"}
+                  <Button type="submit" className="w-full" loading={isLoading}>
+                    Sign Up
                   </Button>
                   <FieldDescription className="text-center">
                     Already have an account?{" "}
