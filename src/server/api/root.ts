@@ -1,6 +1,6 @@
 import { createCallerFactory, createTRPCRouter } from "@/server/api/trpc";
 import { healthRouter } from "@/server/api/routers/health";
-import { promptLibraryRouter } from "@/server/api/routers/prompt-library";
+import { promptsRouter } from "@/server/api/routers/prompts";
 
 /**
  * This is the primary router for your server.
@@ -9,7 +9,7 @@ import { promptLibraryRouter } from "@/server/api/routers/prompt-library";
  */
 export const appRouter = createTRPCRouter({
   health: healthRouter,
-  promptLibrary: promptLibraryRouter,
+  prompts: promptsRouter,
 });
 
 // export type definition of API

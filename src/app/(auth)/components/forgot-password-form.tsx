@@ -75,7 +75,7 @@ export function ForgotPasswordForm({
   if (isSuccess) {
     return (
       <div className={cn("flex flex-col gap-6", className)} {...props}>
-        <Card className="border-0 bg-transparent shadow-none">
+        <Card className="bg-transparent shadow-none ring-0">
           <CardHeader className="gap-1 text-left">
             <CardTitle className="text-2xl font-semibold">
               Check your email

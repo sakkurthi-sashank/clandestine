@@ -1,7 +1,7 @@
 "use client";
 
 import { MoreHorizontal, Pencil, Trash2 } from "lucide-react";
-import { type KeyboardEvent, useState } from "react";
+import { useState } from "react";
 
 import {
   AlertDialog,
@@ -22,21 +22,20 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
-import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import {
+  HoverCard,
+  HoverCardContent,
+  HoverCardTrigger,
+} from "@/components/ui/hover-card";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { type RouterOutputs } from "@/trpc/react";
 
-type Prompt = RouterOutputs["promptLibrary"]["list"][number];
+type Prompt = RouterOutputs["prompts"]["list"][number];
 
 export function PromptCard({
   prompt,
@@ -49,7 +48,6 @@ export function PromptCard({
   onEdit: (prompt: Prompt) => void;
   onDelete: (id: string) => Promise<void>;
 }) {
-  const [detailsOpen, setDetailsOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
 
   async function handleDelete() {
@@ -57,31 +55,34 @@ export function PromptCard({
     setDeleteOpen(false);
   }
 
-  function handleCardKeyDown(event: KeyboardEvent<HTMLDivElement>) {
-    if (event.key !== "Enter" && event.key !== " ") return;
-    event.preventDefault();
-    setDetailsOpen(true);
-  }
-
   return (
     <>
-      <Card
-        role="button"
-        tabIndex={0}
-        aria-label={`View ${prompt.name}`}
-        className="min-h-36 w-full cursor-pointer gap-3 py-4"
-        onClick={() => setDetailsOpen(true)}
-        onKeyDown={handleCardKeyDown}
-      >
-        <CardHeader>
+      <Card className="min-h-32 w-full gap-3 rounded-lg py-4">
+        <CardHeader className="px-4">
           <CardTitle className="truncate text-base">{prompt.name}</CardTitle>
-          <CardDescription className="text-muted-foreground [display:-webkit-box] overflow-hidden text-sm leading-6 wrap-break-word whitespace-pre-wrap [-webkit-box-orient:vertical] [-webkit-line-clamp:3]">
-            {prompt.content}
-          </CardDescription>
-          <CardAction
-            onClick={(event) => event.stopPropagation()}
-            onKeyDown={(event) => event.stopPropagation()}
-          >
+          <HoverCard openDelay={150} closeDelay={100}>
+            <HoverCardTrigger asChild>
+              <CardDescription
+                data-slot="card-description"
+                className="text-muted-foreground [display:-webkit-box] cursor-default overflow-hidden text-sm leading-6 wrap-break-word whitespace-pre-wrap [-webkit-box-orient:vertical] [-webkit-line-clamp:3]"
+              >
+                {prompt.content}
+              </CardDescription>
+            </HoverCardTrigger>
+            <HoverCardContent
+              side="top"
+              align="start"
+              sideOffset={8}
+              className="w-full max-w-2xl p-0"
+            >
+              <ScrollArea className="overflow-hidden **:data-[slot=scroll-area-viewport]:h-auto! **:data-[slot=scroll-area-viewport]:max-h-60">
+                <div className="text-popover-foreground p-4 text-sm leading-7 wrap-break-word whitespace-pre-wrap">
+                  {prompt.content}
+                </div>
+              </ScrollArea>
+            </HoverCardContent>
+          </HoverCard>
+          <CardAction>
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <Button variant="ghost" size="icon" className="size-8">
@@ -107,25 +108,12 @@ export function PromptCard({
         </CardHeader>
       </Card>
 
-      <Dialog open={detailsOpen} onOpenChange={setDetailsOpen}>
-        <DialogContent className="overflow-hidden sm:max-w-2xl">
-          <DialogHeader>
-            <DialogTitle>{prompt.name}</DialogTitle>
-          </DialogHeader>
-          <ScrollArea className="bg-muted/40 max-h-[56vh] rounded-lg">
-            <div className="text-foreground/90 p-4 text-sm leading-7 wrap-break-word whitespace-pre-wrap sm:p-5">
-              {prompt.content}
-            </div>
-          </ScrollArea>
-        </DialogContent>
-      </Dialog>
-
       <AlertDialog open={deleteOpen} onOpenChange={setDeleteOpen}>
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>Delete prompt?</AlertDialogTitle>
             <AlertDialogDescription>
-              This removes this prompt from your prompt library.
+              This removes this prompt permanently.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

@@ -23,14 +23,14 @@ function matchesSearch(prompt: Prompt, query: string) {
   );
 }
 
-export default function PromptLibraryPage() {
+export default function PromptsPage() {
   const utils = api.useUtils();
   const [search, setSearch] = useState("");
   const [createOpen, setCreateOpen] = useState(false);
   const [editingPrompt, setEditingPrompt] = useState<Prompt | null>(null);
 
   const trimmedSearch = search.trim();
-  const listQuery = api.promptLibrary.list.useQuery();
+  const listQuery = api.prompts.list.useQuery();
   const prompts = useMemo(() => {
     const items = listQuery.data ?? [];
     if (!trimmedSearch) return items;
@@ -39,48 +39,33 @@ export default function PromptLibraryPage() {
   const isLoading = listQuery.isPending;
   const error = listQuery.error?.message;
 
-  const createPrompt = api.promptLibrary.create.useMutation({
+  const createPrompt = api.prompts.create.useMutation({
     onError: () => {
-      toast.error("Failed to create prompt", {
-        description: "Please try again or check your connection.",
-      });
+      toast.error("Prompt creation failed");
     },
-    onSuccess: () =>
-      toast.success("Prompt created", {
-        description: "Your prompt has been saved and is ready to use.",
-      }),
+    onSuccess: () => toast.success("Prompt created"),
     onSettled: async () => {
-      await utils.promptLibrary.list.invalidate();
+      await utils.prompts.list.invalidate();
     },
   });
 
-  const updatePrompt = api.promptLibrary.update.useMutation({
+  const updatePrompt = api.prompts.update.useMutation({
     onError: () => {
-      toast.error("Failed to update prompt", {
-        description: "Please try again or check your connection.",
-      });
+      toast.error("Prompt update failed");
     },
-    onSuccess: () =>
-      toast.success("Prompt updated", {
-        description: "Your changes have been saved.",
-      }),
+    onSuccess: () => toast.success("Prompt updated"),
     onSettled: async () => {
-      await utils.promptLibrary.list.invalidate();
+      await utils.prompts.list.invalidate();
     },
   });
 
-  const deletePrompt = api.promptLibrary.delete.useMutation({
+  const deletePrompt = api.prompts.delete.useMutation({
     onError: () => {
-      toast.error("Failed to delete prompt", {
-        description: "Please try again or check your connection.",
-      });
+      toast.error("Prompt deletion failed");
     },
-    onSuccess: () =>
-      toast.success("Prompt deleted", {
-        description: "The prompt has been removed from your library.",
-      }),
+    onSuccess: () => toast.success("Prompt deleted"),
     onSettled: async () => {
-      await utils.promptLibrary.list.invalidate();
+      await utils.prompts.list.invalidate();
     },
   });
 
@@ -103,17 +88,15 @@ export default function PromptLibraryPage() {
     <main className="flex flex-1 overflow-auto">
       <div className="mx-auto flex w-full max-w-4xl flex-col gap-6 px-4 py-8 md:px-6">
         <header className="space-y-2">
-          <h1 className="text-3xl font-semibold tracking-tight">
-            Prompt Library
-          </h1>
+          <h1 className="text-3xl font-semibold tracking-tight">Prompts</h1>
           <p className="text-muted-foreground max-w-2xl text-base leading-7">
             Create predefined prompts, keep them organized, and reuse them
-            whenever you need a reliable starting point.
+            whenever you need.
           </p>
         </header>
 
-        <div className="flex items-center justify-between gap-3">
-          <div className="relative w-full max-w-md">
+        <div className="flex w-full flex-col items-center justify-between gap-3 sm:flex-row">
+          <div className="relative w-full sm:max-w-md">
             <Search className="text-muted-foreground pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2" />
             <Input
               value={search}
@@ -127,6 +110,7 @@ export default function PromptLibraryPage() {
               createPrompt.reset();
               setCreateOpen(true);
             }}
+            className="w-full sm:w-auto"
           >
             <Plus className="size-4" />
             Create Prompt
