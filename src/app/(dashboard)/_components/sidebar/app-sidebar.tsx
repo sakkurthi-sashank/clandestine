@@ -11,7 +11,7 @@ import {
   SidebarHeader,
 } from "@/components/ui/sidebar";
 import { usePathname } from "next/navigation";
-import { FolderKanban, Home, TextQuote } from "lucide-react";
+import { Home, Images, TextQuote } from "lucide-react";
 import { BrandLogo } from "@/components/brand-logo";
 
 const data = {
@@ -22,9 +22,9 @@ const data = {
       icon: Home,
     },
     {
-      title: "Project",
-      href: "/project",
-      icon: FolderKanban,
+      title: "Assets",
+      href: "/assets",
+      icon: Images,
     },
     {
       title: "Prompts",

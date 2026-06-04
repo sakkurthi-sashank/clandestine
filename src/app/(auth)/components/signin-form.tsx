@@ -97,7 +97,7 @@ export function SignInForm({
 
   return (
     <div className={cn("flex flex-col gap-6", className)} {...props}>
-      <Card className="bg-transparent shadow-none ring-0">
+      <Card className="border-0 bg-transparent shadow-none">
         <CardHeader className="gap-1 text-left">
           <CardTitle className="text-2xl font-semibold">
             Sign in to your account

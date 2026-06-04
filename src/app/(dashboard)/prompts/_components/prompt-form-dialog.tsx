@@ -83,6 +83,10 @@ export function PromptFormDialog({
                 placeholder="Write the prompt users can reuse later."
                 onChange={(e) => setContent(e.target.value)}
               />
+              <p className="text-muted-foreground text-xs">
+                Use [] or {} for fields, like [job title] or {"{company}"}, to
+                insert custom data later.
+              </p>
             </div>
             {error && <p className="text-destructive text-sm">{error}</p>}
           </div>

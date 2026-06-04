@@ -1,6 +1,7 @@
 "use client";
 
-import { MoreHorizontal, Pencil, Trash2 } from "lucide-react";
+import { countTokens } from "gpt-tokenizer/model/gpt-4o";
+import { Check, Copy, MoreHorizontal, Pencil, Trash2 } from "lucide-react";
 import { useState } from "react";
 
 import {
@@ -13,10 +14,12 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
   Card,
   CardAction,
+  CardContent,
   CardDescription,
   CardHeader,
   CardTitle,
@@ -33,9 +36,16 @@ import {
   HoverCardTrigger,
 } from "@/components/ui/hover-card";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { type RouterOutputs } from "@/trpc/react";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
+import type { Prompt } from "@/generated/prisma/browser";
 
-type Prompt = RouterOutputs["prompts"]["list"][number];
+function formatCount(value: number, label: string) {
+  return `${value.toLocaleString()} ${label}${value === 1 ? "" : "s"}`;
+}
 
 export function PromptCard({
   prompt,
@@ -49,43 +59,76 @@ export function PromptCard({
   onDelete: (id: string) => Promise<void>;
 }) {
   const [deleteOpen, setDeleteOpen] = useState(false);
+  const [copied, setCopied] = useState(false);
+  const fieldCount = new Set(
+    prompt.content.match(/\[[^\]]+\]|\{[^}]+\}/g) ?? [],
+  ).size;
+  const tokenCount = countTokens(prompt.content);
+  const wordCount = prompt.content.trim().split(/\s+/).filter(Boolean).length;
 
   async function handleDelete() {
     await onDelete(prompt.id);
     setDeleteOpen(false);
   }
 
+  async function handleCopy() {
+    await navigator.clipboard.writeText(prompt.content);
+    setCopied(true);
+    window.setTimeout(() => setCopied(false), 1500);
+  }
+
   return (
     <>
-      <Card className="min-h-32 w-full gap-3 rounded-lg py-4">
-        <CardHeader className="px-4">
-          <CardTitle className="truncate text-base">{prompt.name}</CardTitle>
-          <HoverCard openDelay={150} closeDelay={100}>
-            <HoverCardTrigger asChild>
-              <CardDescription
-                data-slot="card-description"
-                className="text-muted-foreground [display:-webkit-box] cursor-default overflow-hidden text-sm leading-6 wrap-break-word whitespace-pre-wrap [-webkit-box-orient:vertical] [-webkit-line-clamp:3]"
-              >
-                {prompt.content}
-              </CardDescription>
-            </HoverCardTrigger>
-            <HoverCardContent
-              side="top"
-              align="start"
-              sideOffset={8}
-              className="w-full max-w-2xl p-0"
-            >
-              <ScrollArea className="overflow-hidden **:data-[slot=scroll-area-viewport]:h-auto! **:data-[slot=scroll-area-viewport]:max-h-60">
-                <div className="text-popover-foreground p-4 text-sm leading-7 wrap-break-word whitespace-pre-wrap">
-                  {prompt.content}
-                </div>
-              </ScrollArea>
-            </HoverCardContent>
-          </HoverCard>
-          <CardAction>
+      <Card
+        size="sm"
+        className="hover:bg-card/80 w-full py-4 data-[size=sm]:gap-1"
+      >
+        <CardHeader className="gap-2 px-4">
+          <div className="min-w-0 space-y-1">
+            <div className="flex min-w-0 items-center gap-2">
+              <CardTitle className="truncate text-base">
+                {prompt.name}
+              </CardTitle>
+              {fieldCount > 0 ? (
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <Badge variant="secondary">
+                      {formatCount(fieldCount, "field")}
+                    </Badge>
+                  </TooltipTrigger>
+                  <TooltipContent>
+                    Fields use [] or {} for custom data later.
+                  </TooltipContent>
+                </Tooltip>
+              ) : null}
+            </div>
+            <p className="text-muted-foreground text-xs">
+              {formatCount(tokenCount, "token")} |{" "}
+              {formatCount(wordCount, "word")}
+            </p>
+          </div>
+          <CardAction className="flex items-center gap-1">
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-sm"
+                  onClick={handleCopy}
+                >
+                  {copied ? (
+                    <Check className="size-4" />
+                  ) : (
+                    <Copy className="size-4" />
+                  )}
+                  <span className="sr-only">Copy prompt</span>
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent>Copy prompt</TooltipContent>
+            </Tooltip>
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <Button variant="ghost" size="icon" className="size-8">
+                <Button variant="ghost" size="icon-sm">
                   <MoreHorizontal className="size-4" />
                   <span className="sr-only">Open prompt menu</span>
                 </Button>
@@ -106,6 +149,31 @@ export function PromptCard({
             </DropdownMenu>
           </CardAction>
         </CardHeader>
+
+        <CardContent className="px-4">
+          <HoverCard openDelay={150} closeDelay={100}>
+            <HoverCardTrigger asChild>
+              <CardDescription
+                data-slot="card-description"
+                className="[display:-webkit-box] cursor-default overflow-hidden border-l pl-3 text-sm leading-6 wrap-break-word whitespace-pre-wrap [-webkit-box-orient:vertical] [-webkit-line-clamp:3]"
+              >
+                {prompt.content}
+              </CardDescription>
+            </HoverCardTrigger>
+            <HoverCardContent
+              side="top"
+              align="start"
+              sideOffset={8}
+              className="w-full max-w-sm p-0"
+            >
+              <ScrollArea className="overflow-hidden **:data-[slot=scroll-area-viewport]:h-auto! **:data-[slot=scroll-area-viewport]:max-h-60">
+                <div className="text-popover-foreground p-3 text-sm leading-7 wrap-break-word whitespace-pre-wrap">
+                  {prompt.content}
+                </div>
+              </ScrollArea>
+            </HoverCardContent>
+          </HoverCard>
+        </CardContent>
       </Card>
 
       <AlertDialog open={deleteOpen} onOpenChange={setDeleteOpen}>
