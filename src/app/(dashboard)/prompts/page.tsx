@@ -86,8 +86,8 @@ export default function PromptsPage() {
 
   return (
     <main className="flex flex-1 overflow-auto">
-      <div className="mx-auto flex w-full max-w-4xl flex-col gap-6 px-4 py-8 md:px-6">
-        <header className="space-y-2">
+      <div className="mx-auto flex w-full max-w-5xl flex-col gap-6 px-4 py-8 md:px-6">
+        <header>
           <h1 className="text-3xl font-semibold tracking-tight">Prompts</h1>
           <p className="text-muted-foreground max-w-2xl text-base leading-7">
             Create predefined prompts, keep them organized, and reuse them

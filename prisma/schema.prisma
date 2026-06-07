@@ -18,6 +18,7 @@ model User {
   sessions      Session[]
   accounts      Account[]
   prompts       Prompt[]
+  assets        Asset[]
 
   @@unique([email])
   @@map("user")
@@ -34,6 +35,21 @@ model Prompt {
 
   @@index([userId, updatedAt])
   @@map("prompt")
+}
+
+model Asset {
+  id          String   @id @default(cuid())
+  fileName    String   @map("file_name")
+  blobName    String   @unique @map("blob_name")
+  contentType String   @map("content_type")
+  size        Int
+  userId      String   @map("user_id")
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @default(now()) @updatedAt @map("updated_at")
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, updatedAt])
+  @@map("asset")
 }
 
 model Session {
