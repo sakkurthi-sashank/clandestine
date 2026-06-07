@@ -6,7 +6,7 @@ import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { api, type RouterOutputs } from "@/trpc/react";
+import { api } from "@/trpc/react";
 
 import { AssetCard } from "./_components/asset-card";
 import { AssetListSkeleton } from "./_components/asset-list-skeleton";
@@ -15,11 +15,95 @@ import {
   type UploadAsset,
   type UploadProgress,
 } from "./_components/asset-upload-dialog";
+import type { Asset } from "@/generated/prisma/browser";
 
-type Asset = RouterOutputs["assets"]["list"][number];
+const originalCompressionThreshold = 2 * 1024 * 1024;
+const originalTargetSize = 1.5 * 1024 * 1024;
+const previewTargetSize = 100 * 1024;
+const compressibleOriginalTypes = new Set([
+  "image/jpeg",
+  "image/png",
+  "image/webp",
+]);
+const compressiblePreviewTypes = new Set([
+  "image/jpeg",
+  "image/png",
+  "image/webp",
+]);
 
 function matchesSearch(asset: Asset, query: string) {
   return asset.fileName.toLowerCase().includes(query.trim().toLowerCase());
+}
+
+async function createMainUploadFile(file: File) {
+  if (
+    file.size <= originalCompressionThreshold ||
+    !compressibleOriginalTypes.has(file.type)
+  ) {
+    return file;
+  }
+
+  try {
+    const { default: imageCompression } =
+      await import("browser-image-compression");
+    const compressedFile = await imageCompression(file, {
+      fileType: "image/webp",
+      initialQuality: 0.82,
+      maxIteration: 12,
+      maxSizeMB: originalTargetSize / 1024 / 1024,
+      maxWidthOrHeight: 2400,
+      useWebWorker: true,
+    });
+
+    return compressedFile.size < file.size ? compressedFile : file;
+  } catch {
+    return file;
+  }
+}
+
+async function createPreviewFile(file: File) {
+  if (
+    file.size <= previewTargetSize ||
+    !compressiblePreviewTypes.has(file.type)
+  ) {
+    return {
+      file,
+      matchesOriginal: true,
+    };
+  }
+
+  try {
+    const { default: imageCompression } =
+      await import("browser-image-compression");
+    const compressedFile = await imageCompression(file, {
+      fileType: "image/webp",
+      initialQuality: 0.72,
+      maxIteration: 12,
+      maxSizeMB: previewTargetSize / 1024 / 1024,
+      maxWidthOrHeight: 1280,
+      useWebWorker: true,
+    });
+
+    if (
+      compressedFile.size > previewTargetSize ||
+      compressedFile.size >= file.size
+    ) {
+      return {
+        file,
+        matchesOriginal: true,
+      };
+    }
+
+    return {
+      file: compressedFile,
+      matchesOriginal: false,
+    };
+  } catch {
+    return {
+      file,
+      matchesOriginal: true,
+    };
+  }
 }
 
 export default function AssetsPage() {
@@ -59,33 +143,73 @@ export default function AssetsPage() {
   async function uploadFile({ id, file }: UploadAsset) {
     setAssetProgress(id, 0);
 
-    const [{ blobName, uploadUrl }, { BlockBlobClient }] = await Promise.all([
+    const mainFile = await createMainUploadFile(file);
+    const uploadContentType = mainFile.type || file.type;
+    const preview = await createPreviewFile(mainFile);
+    setAssetProgress(id, 3);
+
+    const [
+      { id: assetId, previewId, uploadUrl, previewUploadUrl },
+      { BlockBlobClient },
+    ] = await Promise.all([
       createUpload.mutateAsync({
         fileName: file.name,
-        contentType: file.type,
-        size: file.size,
+        contentType: uploadContentType,
+        size: mainFile.size,
+        previewContentType: preview.file.type || uploadContentType,
+        previewMatchesOriginal: preview.matchesOriginal,
+        previewSize: preview.file.size,
       }),
       import("@azure/storage-blob"),
     ]);
     setAssetProgress(id, 5);
 
     const blobClient = new BlockBlobClient(uploadUrl);
+    const previewBlobClient = previewUploadUrl
+      ? new BlockBlobClient(previewUploadUrl)
+      : null;
+    const totalUploadBytes =
+      mainFile.size + (preview.matchesOriginal ? 0 : preview.file.size);
+    let originalLoadedBytes = 0;
+    let previewLoadedBytes = 0;
 
-    await blobClient.uploadData(file, {
+    function updateUploadProgress() {
+      const loadedBytes = originalLoadedBytes + previewLoadedBytes;
+      setAssetProgress(id, 5 + (loadedBytes / totalUploadBytes) * 90);
+    }
+
+    await blobClient.uploadData(mainFile, {
       blobHTTPHeaders: {
-        blobContentType: file.type,
+        blobContentType: uploadContentType,
       },
       onProgress: ({ loadedBytes }) => {
-        setAssetProgress(id, 5 + (loadedBytes / file.size) * 90);
+        originalLoadedBytes = loadedBytes;
+        updateUploadProgress();
       },
     });
+
+    if (previewBlobClient) {
+      await previewBlobClient.uploadData(preview.file, {
+        blobHTTPHeaders: {
+          blobContentType: preview.file.type || uploadContentType,
+        },
+        onProgress: ({ loadedBytes }) => {
+          previewLoadedBytes = loadedBytes;
+          updateUploadProgress();
+        },
+      });
+    }
     setAssetProgress(id, 95);
 
     await completeUpload.mutateAsync({
-      blobName,
+      id: assetId,
+      previewId,
       fileName: file.name,
-      contentType: file.type,
-      size: file.size,
+      contentType: uploadContentType,
+      size: mainFile.size,
+      previewContentType: preview.file.type || uploadContentType,
+      previewMatchesOriginal: preview.matchesOriginal,
+      previewSize: preview.file.size,
     });
     setAssetProgress(id, 100);
   }
@@ -95,7 +219,30 @@ export default function AssetsPage() {
     setUploadProgress(Object.fromEntries(assets.map((asset) => [asset.id, 0])));
 
     try {
-      await Promise.all(assets.map(uploadFile));
+      const results = await Promise.allSettled(assets.map(uploadFile));
+      const failedCount = results.filter(
+        (result) => result.status === "rejected",
+      ).length;
+      const uploadedCount = assets.length - failedCount;
+
+      if (failedCount > 0) {
+        if (uploadedCount > 0) {
+          toast.error(
+            `${failedCount} image${failedCount === 1 ? "" : "s"} failed; ${uploadedCount} uploaded`,
+          );
+          setUploadOpen(false);
+          await utils.assets.list.invalidate();
+          return;
+        }
+
+        const firstFailure = results.find(
+          (result) => result.status === "rejected",
+        );
+        const reason =
+          firstFailure?.status === "rejected" ? firstFailure.reason : null;
+        throw reason instanceof Error ? reason : new Error("Upload failed");
+      }
+
       toast.success(
         `${assets.length} image${assets.length === 1 ? "" : "s"} uploaded`,
       );
@@ -115,7 +262,7 @@ export default function AssetsPage() {
   }
 
   return (
-    <main className="flex flex-1 overflow-auto">
+    <main className="flex flex-1 overflow-y-scroll">
       <div className="mx-auto flex w-full max-w-5xl flex-col gap-6 px-4 py-8 md:px-6">
         <header>
           <h1 className="text-3xl font-semibold tracking-tight">Assets</h1>
@@ -150,7 +297,7 @@ export default function AssetsPage() {
             {listQuery.error.message}
           </div>
         ) : assets.length ? (
-          <div className="grid w-full grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="grid w-full grid-cols-1 gap-4 pb-6 sm:grid-cols-2 lg:grid-cols-3">
             {assets.map((asset) => (
               <AssetCard
                 key={asset.id}

@@ -4,21 +4,33 @@ import { z } from "zod";
 import {
   createReadUrl,
   createUploadUrl,
-  deleteBlob,
   getBlobProperties,
 } from "@/server/azure/blob-storage";
 import { createTRPCRouter, privateProcedure } from "@/server/api/trpc";
 
 const maxImageSize = 25 * 1024 * 1024;
+const maxPreviewSize = 100 * 1024;
 
 const imageInput = z.object({
-  fileName: z.string().trim().min(1).max(255),
+  fileName: z
+    .string()
+    .trim()
+    .min(1)
+    .max(255)
+    .regex(/^[^\u0000-\u001f\u007f]+$/),
   contentType: z.string().startsWith("image/"),
   size: z.number().int().positive().max(maxImageSize),
 });
 
+const uploadInput = imageInput.extend({
+  previewContentType: z.string().startsWith("image/"),
+  previewMatchesOriginal: z.boolean(),
+  previewSize: z.number().int().positive().max(maxImageSize),
+});
+
 type AssetRecord = {
   id: string;
+  previewId: string | null;
   fileName: string;
   contentType: string;
   size: number;
@@ -28,19 +40,8 @@ type AssetRecord = {
   updatedAt: Date;
 };
 
-function createBlobName(userId: string, fileName: string) {
-  const safeName = fileName
-    .replace(/[^a-zA-Z0-9._-]+/g, "-")
-    .replace(/^-+|-+$/g, "")
-    .slice(0, 120);
-
-  return `${userId}/${crypto.randomUUID()}-${safeName || "image"}`;
-}
-
-function assertUserBlob(userId: string, blobName: string) {
-  if (!blobName.startsWith(`${userId}/`)) {
-    throw new TRPCError({ code: "FORBIDDEN" });
-  }
+function createBlobName(blobId: string) {
+  return blobId;
 }
 
 export const assetsRouter = createTRPCRouter({
@@ -54,6 +55,7 @@ export const assetsRouter = createTRPCRouter({
       },
       select: {
         id: true,
+        previewId: true,
         fileName: true,
         contentType: true,
         size: true,
@@ -66,6 +68,7 @@ export const assetsRouter = createTRPCRouter({
 
     return assets.map((asset) => ({
       id: asset.id,
+      previewId: asset.previewId,
       fileName: asset.fileName,
       contentType: asset.contentType,
       size: asset.size,
@@ -73,42 +76,109 @@ export const assetsRouter = createTRPCRouter({
       blobName: asset.blobName,
       createdAt: asset.createdAt,
       updatedAt: asset.updatedAt,
-      downloadUrl: createReadUrl(asset.blobName),
+      previewUrl: createReadUrl(
+        asset.previewId ? createBlobName(asset.previewId) : asset.blobName,
+      ),
+      viewUrl: createReadUrl(asset.blobName, {
+        contentDisposition: "inline",
+        contentType: asset.contentType,
+        fileName: asset.fileName,
+      }),
+      downloadUrl: createReadUrl(asset.blobName, {
+        contentDisposition: "attachment",
+        contentType: asset.contentType,
+        fileName: asset.fileName,
+      }),
     }));
   }),
 
-  createUpload: privateProcedure
-    .input(imageInput)
-    .mutation(({ ctx, input }) => {
-      const blobName = createBlobName(ctx.session.user.id, input.fileName);
+  createUpload: privateProcedure.input(uploadInput).mutation(({ input }) => {
+    const id = crypto.randomUUID();
+    const previewId = input.previewMatchesOriginal ? id : crypto.randomUUID();
+    const blobName = createBlobName(id);
+    const previewBlobName = createBlobName(previewId);
 
-      return {
-        blobName,
-        uploadUrl: createUploadUrl(blobName),
-      };
-    }),
+    return {
+      id,
+      previewId,
+      blobName,
+      previewBlobName,
+      uploadUrl: createUploadUrl(blobName),
+      previewUploadUrl: input.previewMatchesOriginal
+        ? null
+        : createUploadUrl(previewBlobName),
+    };
+  }),
 
   completeUpload: privateProcedure
-    .input(imageInput.extend({ blobName: z.string().min(1) }))
+    .input(
+      uploadInput.extend({
+        id: z.string().uuid(),
+        previewId: z.string().uuid(),
+      }),
+    )
     .mutation(async ({ ctx, input }) => {
-      assertUserBlob(ctx.session.user.id, input.blobName);
+      const blobName = createBlobName(input.id);
+      const previewBlobName = createBlobName(input.previewId);
 
-      const properties = await getBlobProperties(input.blobName);
+      const properties = await getBlobProperties(blobName);
+      const previewProperties =
+        input.previewId === input.id
+          ? properties
+          : await getBlobProperties(previewBlobName);
       const storedType = properties.contentType ?? input.contentType;
       const storedSize = properties.contentLength ?? input.size;
+      const previewStoredType =
+        previewProperties.contentType ?? input.previewContentType;
+      const previewStoredSize =
+        previewProperties.contentLength ?? input.previewSize;
 
-      if (!storedType.startsWith("image/")) {
-        await deleteBlob(input.blobName);
+      function rejectUpload(message: string) {
         throw new TRPCError({
           code: "BAD_REQUEST",
-          message: "Only image uploads are supported",
+          message,
         });
+      }
+
+      if (
+        !storedType.startsWith("image/") ||
+        !previewStoredType.startsWith("image/")
+      ) {
+        rejectUpload("Only image uploads are supported");
+      }
+
+      if (storedSize > maxImageSize || previewStoredSize > maxImageSize) {
+        rejectUpload("Only images up to 25 MB are supported");
+      }
+
+      if (input.previewId !== input.id && previewStoredSize > maxPreviewSize) {
+        rejectUpload("Image previews must be 100 KB or smaller");
+      }
+
+      const existingAsset = await ctx.db.asset.findFirst({
+        where: {
+          OR: [
+            { id: input.id },
+            { previewId: input.previewId },
+            { blobName },
+            { blobName: previewBlobName },
+          ],
+        },
+        select: {
+          id: true,
+        },
+      });
+
+      if (existingAsset) {
+        rejectUpload("Asset upload already exists");
       }
 
       return ctx.db.asset.create({
         data: {
+          id: input.id,
+          previewId: input.previewId,
           fileName: input.fileName,
-          blobName: input.blobName,
+          blobName,
           contentType: storedType,
           size: storedSize,
           userId: ctx.session.user.id,
@@ -119,7 +189,7 @@ export const assetsRouter = createTRPCRouter({
   delete: privateProcedure
     .input(z.object({ id: z.string().min(1) }))
     .mutation(async ({ ctx, input }) => {
-      const asset: Pick<AssetRecord, "id" | "blobName"> | null =
+      const asset: Pick<AssetRecord, "id"> | null =
         await ctx.db.asset.findUnique({
           where: {
             id: input.id,
@@ -127,15 +197,12 @@ export const assetsRouter = createTRPCRouter({
           },
           select: {
             id: true,
-            blobName: true,
           },
         });
 
       if (!asset) {
         throw new TRPCError({ code: "NOT_FOUND" });
       }
-
-      await deleteBlob(asset.blobName);
 
       return ctx.db.asset.delete({
         where: {

@@ -39,6 +39,7 @@ model Prompt {
 
 model Asset {
   id          String   @id @default(cuid())
+  previewId   String?  @unique @map("preview_id")
   fileName    String   @map("file_name")
   blobName    String   @unique @map("blob_name")
   contentType String   @map("content_type")

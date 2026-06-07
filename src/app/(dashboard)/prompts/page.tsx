@@ -85,7 +85,7 @@ export default function PromptsPage() {
   }
 
   return (
-    <main className="flex flex-1 overflow-auto">
+    <main className="flex flex-1 overflow-y-scroll">
       <div className="mx-auto flex w-full max-w-5xl flex-col gap-6 px-4 py-8 md:px-6">
         <header>
           <h1 className="text-3xl font-semibold tracking-tight">Prompts</h1>
@@ -124,7 +124,7 @@ export default function PromptsPage() {
             {error}
           </div>
         ) : prompts.length ? (
-          <div className="grid w-full grid-cols-1 gap-4 sm:grid-cols-2">
+          <div className="grid w-full grid-cols-1 gap-4 pb-6 sm:grid-cols-2">
             {prompts.map((prompt) => (
               <PromptCard
                 key={prompt.id}

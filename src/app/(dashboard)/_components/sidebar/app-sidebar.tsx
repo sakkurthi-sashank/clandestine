@@ -11,15 +11,15 @@ import {
   SidebarHeader,
 } from "@/components/ui/sidebar";
 import { usePathname } from "next/navigation";
-import { Home, Images, TextQuote } from "lucide-react";
+import { Images, LayoutDashboard, TextQuote } from "lucide-react";
 import { BrandLogo } from "@/components/brand-logo";
 
 const data = {
   navMain: [
     {
-      title: "Home",
+      title: "Dashboard",
       href: "/",
-      icon: Home,
+      icon: LayoutDashboard,
     },
     {
       title: "Assets",

@@ -164,7 +164,7 @@ export function PromptCard({
               side="top"
               align="start"
               sideOffset={8}
-              className="w-full max-w-sm p-0"
+              className="w-full max-w-md p-0"
             >
               <ScrollArea className="overflow-hidden **:data-[slot=scroll-area-viewport]:h-auto! **:data-[slot=scroll-area-viewport]:max-h-60">
                 <div className="text-popover-foreground p-3 text-sm leading-7 wrap-break-word whitespace-pre-wrap">

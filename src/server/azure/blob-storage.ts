@@ -11,6 +11,15 @@ import { TRPCError } from "@trpc/server";
 
 import { env } from "@/env";
 
+type ReadUrlOptions = {
+  contentDisposition?: "inline" | "attachment";
+  contentType?: string;
+  fileName?: string;
+};
+
+const uploadUrlExpiryMs = 10 * 60_000;
+const readUrlExpiryMs = 60 * 60_000;
+
 function getAzureStorageConfig() {
   if (!env.AZURE_STORAGE_ACCOUNT_NAME || !env.AZURE_STORAGE_ACCOUNT_KEY) {
     throw new TRPCError({
@@ -43,10 +52,28 @@ function getBlobClient(blobName: string) {
   };
 }
 
-function createBlobUrl(blobName: string, permissions: BlobSASPermissions) {
+function createContentDisposition(
+  disposition: ReadUrlOptions["contentDisposition"],
+  fileName: string | undefined,
+) {
+  if (!disposition) return undefined;
+  if (!fileName) return disposition;
+
+  const safeFileName = fileName.replace(/[\u0000-\u001f\u007f"\\]/g, "_");
+  const encodedFileName = encodeURIComponent(safeFileName);
+
+  return `${disposition}; filename="${safeFileName}"; filename*=UTF-8''${encodedFileName}`;
+}
+
+function createBlobUrl(
+  blobName: string,
+  permissions: BlobSASPermissions,
+  options: ReadUrlOptions = {},
+  expiresInMs = readUrlExpiryMs,
+) {
   const { containerName, credential, blobClient } = getBlobClient(blobName);
   const startsOn = new Date(Date.now() - 60_000);
-  const expiresOn = new Date(Date.now() + 60 * 60_000);
+  const expiresOn = new Date(Date.now() + expiresInMs);
   const sas = generateBlobSASQueryParameters(
     {
       containerName,
@@ -55,6 +82,11 @@ function createBlobUrl(blobName: string, permissions: BlobSASPermissions) {
       protocol: SASProtocol.Https,
       startsOn,
       expiresOn,
+      contentDisposition: createContentDisposition(
+        options.contentDisposition,
+        options.fileName,
+      ),
+      contentType: options.contentType,
     },
     credential,
   ).toString();
@@ -63,19 +95,19 @@ function createBlobUrl(blobName: string, permissions: BlobSASPermissions) {
 }
 
 export function createUploadUrl(blobName: string) {
-  return createBlobUrl(blobName, BlobSASPermissions.parse("cw"));
+  return createBlobUrl(
+    blobName,
+    BlobSASPermissions.parse("cw"),
+    {},
+    uploadUrlExpiryMs,
+  );
 }
 
-export function createReadUrl(blobName: string) {
-  return createBlobUrl(blobName, BlobSASPermissions.parse("r"));
+export function createReadUrl(blobName: string, options?: ReadUrlOptions) {
+  return createBlobUrl(blobName, BlobSASPermissions.parse("r"), options);
 }
 
 export async function getBlobProperties(blobName: string) {
   const { blobClient } = getBlobClient(blobName);
   return blobClient.getProperties();
-}
-
-export async function deleteBlob(blobName: string) {
-  const { blobClient } = getBlobClient(blobName);
-  await blobClient.deleteIfExists();
 }
