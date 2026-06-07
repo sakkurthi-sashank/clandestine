@@ -7,9 +7,19 @@ import {
   getBlobProperties,
 } from "@/server/azure/blob-storage";
 import { createTRPCRouter, privateProcedure } from "@/server/api/trpc";
+import {
+  maxAssetImageSize,
+  maxAssetPreviewSize,
+  supportedAssetImageTypeLabel,
+  supportedAssetImageTypeSet,
+} from "@/lib/assets";
 
-const maxImageSize = 25 * 1024 * 1024;
-const maxPreviewSize = 100 * 1024;
+const unsupportedAssetMessage = `Only ${supportedAssetImageTypeLabel} images are supported`;
+const contentTypeSchema = z
+  .string()
+  .refine((contentType) => supportedAssetImageTypeSet.has(contentType), {
+    message: unsupportedAssetMessage,
+  });
 
 const imageInput = z.object({
   fileName: z
@@ -18,14 +28,14 @@ const imageInput = z.object({
     .min(1)
     .max(255)
     .regex(/^[^\u0000-\u001f\u007f]+$/),
-  contentType: z.string().startsWith("image/"),
-  size: z.number().int().positive().max(maxImageSize),
+  contentType: contentTypeSchema,
+  size: z.number().int().positive().max(maxAssetImageSize),
 });
 
 const uploadInput = imageInput.extend({
-  previewContentType: z.string().startsWith("image/"),
+  previewContentType: contentTypeSchema,
   previewMatchesOriginal: z.boolean(),
-  previewSize: z.number().int().positive().max(maxImageSize),
+  previewSize: z.number().int().positive().max(maxAssetImageSize),
 });
 
 type AssetRecord = {
@@ -141,17 +151,23 @@ export const assetsRouter = createTRPCRouter({
       }
 
       if (
-        !storedType.startsWith("image/") ||
-        !previewStoredType.startsWith("image/")
+        !supportedAssetImageTypeSet.has(storedType) ||
+        !supportedAssetImageTypeSet.has(previewStoredType)
       ) {
-        rejectUpload("Only image uploads are supported");
+        rejectUpload(unsupportedAssetMessage);
       }
 
-      if (storedSize > maxImageSize || previewStoredSize > maxImageSize) {
+      if (
+        storedSize > maxAssetImageSize ||
+        previewStoredSize > maxAssetImageSize
+      ) {
         rejectUpload("Only images up to 25 MB are supported");
       }
 
-      if (input.previewId !== input.id && previewStoredSize > maxPreviewSize) {
+      if (
+        input.previewId !== input.id &&
+        previewStoredSize > maxAssetPreviewSize
+      ) {
         rejectUpload("Image previews must be 100 KB or smaller");
       }
 

@@ -17,6 +17,12 @@ import {
 } from "@/components/ui/dialog";
 import { Progress } from "@/components/ui/progress";
 import { ScrollArea } from "@/components/ui/scroll-area";
+import {
+  maxAssetImageSize,
+  supportedAssetDropzoneTypes,
+  supportedAssetImageTypeLabel,
+  supportedAssetImageTypeSet,
+} from "@/lib/assets";
 import { cn } from "@/lib/utils";
 
 type PendingAsset = {
@@ -27,24 +33,6 @@ type PendingAsset = {
 
 export type UploadAsset = Pick<PendingAsset, "id" | "file">;
 export type UploadProgress = Record<string, number>;
-
-const maxImageSize = 25 * 1024 * 1024;
-const acceptedImageTypes = new Set([
-  "image/jpeg",
-  "image/png",
-  "image/gif",
-  "image/webp",
-  "image/avif",
-  "image/bmp",
-]);
-const acceptedDropzoneTypes = {
-  "image/jpeg": [".jpg", ".jpeg"],
-  "image/png": [".png"],
-  "image/gif": [".gif"],
-  "image/webp": [".webp"],
-  "image/avif": [".avif"],
-  "image/bmp": [".bmp"],
-};
 
 function formatSize(size: number) {
   if (size < 1024) return `${size} B`;
@@ -81,12 +69,16 @@ export function AssetUploadDialog({
 
   const addFiles = useCallback((files: File[]) => {
     const images = files.filter(
-      (file) => acceptedImageTypes.has(file.type) && file.size <= maxImageSize,
+      (file) =>
+        supportedAssetImageTypeSet.has(file.type) &&
+        file.size <= maxAssetImageSize,
     );
     const rejectedCount = files.length - images.length;
 
     if (rejectedCount > 0) {
-      toast.error("Only image files up to 25 MB are supported.");
+      toast.error(
+        `Only ${supportedAssetImageTypeLabel} images up to 25 MB are supported.`,
+      );
     }
 
     setPendingAssets((current) => [
@@ -112,12 +104,14 @@ export function AssetUploadDialog({
     isDragActive,
     open: openFileDialog,
   } = useDropzone({
-    accept: acceptedDropzoneTypes,
-    maxSize: maxImageSize,
+    accept: supportedAssetDropzoneTypes,
+    maxSize: maxAssetImageSize,
     noClick: true,
     onDrop,
     onDropRejected: () => {
-      toast.error("Only image files up to 25 MB are supported.");
+      toast.error(
+        `Only ${supportedAssetImageTypeLabel} images up to 25 MB are supported.`,
+      );
     },
   });
 
@@ -203,7 +197,7 @@ export function AssetUploadDialog({
                 {isDragActive ? "Drop images here" : "Drag images here"}
               </p>
               <p className="text-muted-foreground mt-1 max-w-56 text-sm">
-                Image files up to 25 MB
+                {supportedAssetImageTypeLabel} up to 25 MB
               </p>
               <Button
                 type="button"
@@ -294,7 +288,7 @@ export function AssetUploadDialog({
           <p className="text-muted-foreground text-sm">
             {hasFiles
               ? `${pendingAssets.length} image${pendingAssets.length === 1 ? "" : "s"} selected | ${formatSize(totalSize)}`
-              : "Only raster image files can be uploaded."}
+              : `Only ${supportedAssetImageTypeLabel} image files can be uploaded.`}
           </p>
           <div className="flex flex-col-reverse gap-2 sm:flex-row">
             <Button

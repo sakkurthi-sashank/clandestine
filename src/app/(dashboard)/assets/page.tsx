@@ -6,6 +6,7 @@ import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { supportedAssetImageTypeSet } from "@/lib/assets";
 import { api } from "@/trpc/react";
 
 import { AssetCard } from "./_components/asset-card";
@@ -20,16 +21,6 @@ import type { Asset } from "@/generated/prisma/browser";
 const originalCompressionThreshold = 2 * 1024 * 1024;
 const originalTargetSize = 1.5 * 1024 * 1024;
 const previewTargetSize = 100 * 1024;
-const compressibleOriginalTypes = new Set([
-  "image/jpeg",
-  "image/png",
-  "image/webp",
-]);
-const compressiblePreviewTypes = new Set([
-  "image/jpeg",
-  "image/png",
-  "image/webp",
-]);
 
 function matchesSearch(asset: Asset, query: string) {
   return asset.fileName.toLowerCase().includes(query.trim().toLowerCase());
@@ -38,7 +29,7 @@ function matchesSearch(asset: Asset, query: string) {
 async function createMainUploadFile(file: File) {
   if (
     file.size <= originalCompressionThreshold ||
-    !compressibleOriginalTypes.has(file.type)
+    !supportedAssetImageTypeSet.has(file.type)
   ) {
     return file;
   }
@@ -64,7 +55,7 @@ async function createMainUploadFile(file: File) {
 async function createPreviewFile(file: File) {
   if (
     file.size <= previewTargetSize ||
-    !compressiblePreviewTypes.has(file.type)
+    !supportedAssetImageTypeSet.has(file.type)
   ) {
     return {
       file,
