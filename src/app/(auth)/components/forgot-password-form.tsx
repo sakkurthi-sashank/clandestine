@@ -25,11 +25,7 @@ import { authClient } from "@/lib/auth-client";
 import { useState } from "react";
 
 const formSchema = z.object({
-  email: z
-    .string()
-    .min(1, { message: "Email is required." })
-    .max(256, { message: "Email is too long." })
-    .email("Invalid email."),
+  email: z.email("Invalid email."),
 });
 
 export function ForgotPasswordForm({

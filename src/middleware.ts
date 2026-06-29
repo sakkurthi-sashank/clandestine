@@ -27,7 +27,8 @@ export const config = {
      * - forgot-password (forgot password page)
      * - reset-password (reset password page)
      * - verify-email (email verification page)
+     * - check-inbox (magic link sent page)
      */
-    "/((?!api|_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico)$|signin|signup|forgot-password|reset-password|verify-email).*)",
+    "/((?!api|_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico)$|signin|signup|forgot-password|reset-password|verify-email|check-inbox).*)",
   ],
 };

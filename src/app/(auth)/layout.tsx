@@ -1,6 +1,5 @@
-import Image from "next/image";
-
 import { BrandLogo } from "@/components/brand-logo";
+import { FlickeringGrid } from "@/components/ui/flickering-grid";
 
 export default function AuthLayout({
   children,
@@ -8,12 +7,13 @@ export default function AuthLayout({
   return (
     <div className="bg-background min-h-svh lg:grid lg:grid-cols-2">
       <div className="relative hidden min-h-svh overflow-hidden lg:block">
-        <Image
-          src="/auth-background.png"
-          alt=""
-          fill
-          priority
-          className="object-cover"
+        <FlickeringGrid
+          className="absolute inset-0 z-0 size-full"
+          squareSize={4}
+          gridGap={6}
+          color="#6B7280"
+          maxOpacity={0.5}
+          flickerChance={0.1}
         />
       </div>
       <div className="bg-background flex min-h-svh flex-col">

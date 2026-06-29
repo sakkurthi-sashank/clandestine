@@ -27,17 +27,14 @@ import { env } from "@/env";
 import { useRouter } from "next/navigation";
 import { authClient } from "@/lib/auth-client";
 import React from "react";
+import { MagicLinkEmailInput } from "./magic-link-email-input";
 
 const formSchema = z.object({
   name: z
     .string()
     .min(2, { message: "Name must be at least 2 characters." })
     .max(128, { message: "Name is too long." }),
-  email: z
-    .string()
-    .min(1, { message: "Email is required." })
-    .email({ message: "Please enter a valid email address." })
-    .max(256, { message: "Email is too long." }),
+  email: z.email("Invalid email."),
   password: z
     .string()
     .min(6, { message: "Password must be at least 6 characters." })
@@ -108,30 +105,36 @@ export function SignUpForm({
           <CardTitle className="text-2xl font-semibold">
             Create your account
           </CardTitle>
-          <CardDescription>Use your Google account to sign up</CardDescription>
+          <CardDescription>
+            Choose how you&apos;d like to sign up
+          </CardDescription>
         </CardHeader>
 
         <CardContent>
           <form onSubmit={form.handleSubmit(handleSignUp)} noValidate>
             <FieldGroup>
-              <Field>
-                <Button
-                  variant="outline"
-                  type="button"
-                  onClick={signUpWithGoogle}
-                  className="flex w-full items-center justify-center gap-2"
-                  disabled={isLoading}
-                >
-                  <GoogleIcon />
-                  Sign up with Google
-                </Button>
-              </Field>
+              <FieldGroup className="gap-3">
+                <Field>
+                  <Button
+                    variant="outline"
+                    type="button"
+                    onClick={signUpWithGoogle}
+                    className="flex w-full items-center justify-center gap-2"
+                    disabled={isLoading}
+                  >
+                    <GoogleIcon />
+                    Sign up with Google
+                  </Button>
+                </Field>
+
+                <MagicLinkEmailInput disabled={isLoading} />
+              </FieldGroup>
 
               <FieldSeparator className="*:data-[slot=field-separator-content]:bg-background">
-                Or continue with
+                Or create with password
               </FieldSeparator>
 
-              <div className="flex flex-col space-y-3">
+              <div className="flex flex-col gap-3">
                 <Controller
                   name="name"
                   control={form.control}

@@ -27,13 +27,10 @@ import { env } from "@/env";
 import { useRouter } from "next/navigation";
 import { authClient } from "@/lib/auth-client";
 import React from "react";
+import { MagicLinkEmailInput } from "./magic-link-email-input";
 
 const formSchema = z.object({
-  email: z
-    .string()
-    .min(1, { message: "Email is required." })
-    .max(256, { message: "Invalid Email or password." })
-    .email("Invalid email."),
+  email: z.email("Invalid email."),
   password: z
     .string()
     .min(1, { message: "Password is required." })
@@ -102,29 +99,35 @@ export function SignInForm({
           <CardTitle className="text-2xl font-semibold">
             Sign in to your account
           </CardTitle>
-          <CardDescription>Use your Google account to continue</CardDescription>
+          <CardDescription>
+            Choose how you&apos;d like to continue
+          </CardDescription>
         </CardHeader>
 
         <CardContent>
           <form onSubmit={form.handleSubmit(signInWithEmail)} noValidate>
             <FieldGroup>
-              <Field>
-                <Button
-                  variant="outline"
-                  type="button"
-                  onClick={signInWithGoogle}
-                  disabled={isLoading}
-                >
-                  <GoogleIcon />
-                  Sign In with Google
-                </Button>
-              </Field>
+              <FieldGroup className="gap-3">
+                <Field>
+                  <Button
+                    variant="outline"
+                    type="button"
+                    onClick={signInWithGoogle}
+                    disabled={isLoading}
+                  >
+                    <GoogleIcon />
+                    Sign In with Google
+                  </Button>
+                </Field>
+
+                <MagicLinkEmailInput disabled={isLoading} />
+              </FieldGroup>
 
               <FieldSeparator className="*:data-[slot=field-separator-content]:bg-background">
                 Or continue with
               </FieldSeparator>
 
-              <div className="flex flex-col space-y-3">
+              <div className="flex flex-col gap-3">
                 <Controller
                   name="email"
                   control={form.control}

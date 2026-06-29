@@ -16,13 +16,15 @@ import {
   type UploadAsset,
   type UploadProgress,
 } from "./_components/asset-upload-dialog";
-import type { Asset } from "@/generated/prisma/browser";
+import type { RouterOutputs } from "@/trpc/react";
 
 const originalCompressionThreshold = 2 * 1024 * 1024;
 const originalTargetSize = 1.5 * 1024 * 1024;
 const previewTargetSize = 100 * 1024;
 
-function matchesSearch(asset: Asset, query: string) {
+type AssetListItem = RouterOutputs["assets"]["list"][number];
+
+function matchesSearch(asset: AssetListItem, query: string) {
   return asset.fileName.toLowerCase().includes(query.trim().toLowerCase());
 }
 

@@ -2,6 +2,7 @@ import { betterAuth } from "better-auth";
 import { prismaAdapter } from "better-auth/adapters/prisma";
 import { prisma } from "@/services/db";
 import { nextCookies } from "better-auth/next-js";
+import { magicLink } from "better-auth/plugins";
 import { Resend } from "resend";
 import { env } from "@/env";
 
@@ -11,7 +12,19 @@ export const auth = betterAuth({
   advanced: {
     cookiePrefix: "auth-token",
   },
-  plugins: [nextCookies()],
+  plugins: [
+    magicLink({
+      sendMagicLink: async ({ email, url }) => {
+        await resend.emails.send({
+          from: env.RESEND_FROM_EMAIL,
+          to: email,
+          subject: "Sign In to your account",
+          html: `<p>Click <a href="${url}">here</a> to sign in.</p>`,
+        });
+      },
+    }),
+    nextCookies(),
+  ],
   database: prismaAdapter(prisma, {
     provider: "postgresql",
   }),
