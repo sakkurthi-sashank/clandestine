@@ -22,7 +22,7 @@ export default function AuthLayout({
           <Link
             href="/"
             aria-label="Go to home"
-            className="inline-flex rounded-sm outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+            className="focus-visible:ring-ring/50 inline-flex rounded-sm outline-none focus-visible:ring-3"
           >
             <BrandLogo />
           </Link>
