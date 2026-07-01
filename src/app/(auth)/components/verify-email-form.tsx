@@ -29,44 +29,41 @@ export function VerifyEmailForm({
               <>
                 We&apos;ve sent a verification link to{" "}
                 <span className="text-foreground font-medium">{email}</span>.
-                Please check your inbox and click the link to verify your
-                account.
+                Open the email and click the link to verify your account.
               </>
             ) : (
               <>
-                We&apos;ve sent a verification link to your email address.
-                Please check your inbox and click the link to verify your
-                account.
+                We&apos;ve sent a verification link to your email address. Open
+                the email and click the link to verify your account.
               </>
             )}
           </CardDescription>
         </CardHeader>
 
         <CardContent>
-          <div className="space-y-4">
-            <div className="bg-muted rounded-lg p-4 text-sm">
-              <p className="mb-2 font-medium">Next steps:</p>
-              <ol className="text-muted-foreground list-inside list-decimal space-y-1">
-                <li>Check your email inbox</li>
+          <div className="flex flex-col gap-4">
+            <div className="bg-muted flex flex-col gap-2 rounded-lg p-4 text-sm">
+              <p className="font-medium">Next steps</p>
+              <ol className="text-muted-foreground flex list-inside list-decimal flex-col gap-1">
+                <li>Open the latest email</li>
                 <li>Click the verification link</li>
-                <li>Sign in to your account</li>
+                <li>Continue to your account</li>
               </ol>
             </div>
 
             <Field>
-              <Link href="/signin" className="w-full">
-                <Button type="button" className="w-full">
-                  Go to Sign In
-                </Button>
-              </Link>
+              <Button asChild className="w-full">
+                <Link href="/signin">Go to sign in</Link>
+              </Button>
               <FieldDescription className="text-center">
-                Didn&apos;t receive the email? Check your spam folder or{" "}
+                Didn&apos;t receive it? Check spam or{" "}
                 <Link
                   href="/signup"
                   className="hover:text-primary underline underline-offset-4"
                 >
                   try signing up again
                 </Link>
+                .
               </FieldDescription>
             </Field>
           </div>

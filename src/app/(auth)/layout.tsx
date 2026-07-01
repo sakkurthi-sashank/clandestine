@@ -1,5 +1,6 @@
 import { BrandLogo } from "@/components/brand-logo";
 import { FlickeringGrid } from "@/components/ui/flickering-grid";
+import Link from "next/link";
 
 export default function AuthLayout({
   children,
@@ -18,7 +19,13 @@ export default function AuthLayout({
       </div>
       <div className="bg-background flex min-h-svh flex-col">
         <div className="p-6">
-          <BrandLogo />
+          <Link
+            href="/"
+            aria-label="Go to home"
+            className="inline-flex rounded-sm outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+          >
+            <BrandLogo />
+          </Link>
         </div>
         <div className="flex flex-1 items-center justify-center px-6 pt-6 pb-10 sm:px-10">
           {children}

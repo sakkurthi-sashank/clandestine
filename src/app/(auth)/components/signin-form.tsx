@@ -27,7 +27,7 @@ import { env } from "@/env";
 import { useRouter } from "next/navigation";
 import { authClient } from "@/lib/auth-client";
 import React from "react";
-import { MagicLinkEmailInput } from "./magic-link-email-input";
+import { MailIcon } from "lucide-react";
 
 const formSchema = z.object({
   email: z.email("Invalid email."),
@@ -84,7 +84,7 @@ export function SignInForm({
         form.setError("root", {
           message:
             response.error.message ??
-            "An error occurred during sign up. Please try again.",
+            "An error occurred during sign in. Please try again.",
         });
       }
     } finally {
@@ -99,9 +99,7 @@ export function SignInForm({
           <CardTitle className="text-2xl font-semibold">
             Sign in to your account
           </CardTitle>
-          <CardDescription>
-            Choose how you&apos;d like to continue
-          </CardDescription>
+          <CardDescription>Choose a sign-in method.</CardDescription>
         </CardHeader>
 
         <CardContent>
@@ -113,18 +111,29 @@ export function SignInForm({
                     variant="outline"
                     type="button"
                     onClick={signInWithGoogle}
+                    className="relative w-full px-12 text-center has-data-[icon=inline-start]:px-12 [&_[data-icon=inline-start]]:absolute [&_[data-icon=inline-start]]:left-4"
                     disabled={isLoading}
                   >
-                    <GoogleIcon />
-                    Sign In with Google
+                    <GoogleIcon data-icon="inline-start" />
+                    Sign in with Google
                   </Button>
                 </Field>
-
-                <MagicLinkEmailInput disabled={isLoading} />
+                <Field>
+                  <Button
+                    variant="outline"
+                    type="button"
+                    className="relative w-full px-12 text-center has-data-[icon=inline-start]:px-12 [&_[data-icon=inline-start]]:absolute [&_[data-icon=inline-start]]:left-4"
+                    disabled={isLoading}
+                    onClick={() => router.push("/signin/link")}
+                  >
+                    <MailIcon data-icon="inline-start" />
+                    Use a sign-in link
+                  </Button>
+                </Field>
               </FieldGroup>
 
               <FieldSeparator className="*:data-[slot=field-separator-content]:bg-background">
-                Or continue with
+                Or sign in with password
               </FieldSeparator>
 
               <div className="flex flex-col gap-3">
@@ -157,15 +166,15 @@ export function SignInForm({
                   control={form.control}
                   render={({ field, fieldState }) => (
                     <Field data-invalid={fieldState.invalid}>
-                      <div className="flex items-center">
+                      <div className="flex items-center justify-between gap-3">
                         <FieldLabel htmlFor="form-password">
                           Password
                         </FieldLabel>
                         <Link
                           href="/forgot-password"
-                          className="text-foreground hover:text-primary ml-auto text-sm underline-offset-4 hover:underline"
+                          className="text-foreground hover:text-primary shrink-0 text-sm underline-offset-4 hover:underline"
                         >
-                          Forgot your password?
+                          Forgot password?
                         </Link>
                       </div>
                       <Input
@@ -193,15 +202,15 @@ export function SignInForm({
 
                 <Field>
                   <Button type="submit" className="w-full" loading={isLoading}>
-                    Sign In
+                    Sign in
                   </Button>
                   <FieldDescription className="text-center">
-                    Don&apos;t have an account?{" "}
+                    New here?{" "}
                     <Link
                       href="/signup"
                       className="hover:text-primary underline underline-offset-4"
                     >
-                      Sign up
+                      Create an account
                     </Link>
                   </FieldDescription>
                 </Field>

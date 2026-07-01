@@ -27,14 +27,14 @@ export function CheckInboxForm({
           <CardDescription>
             {email ? (
               <>
-                We&apos;ve sent a magic sign-in link to{" "}
+                We&apos;ve sent a secure sign-in link to{" "}
                 <span className="text-foreground font-medium">{email}</span>.
-                Please check your inbox and click the link to continue.
+                Open the email and click the link to continue.
               </>
             ) : (
               <>
-                We&apos;ve sent a magic sign-in link to your email address.
-                Please check your inbox and click the link to continue.
+                We&apos;ve sent a secure sign-in link to your email address.
+                Open the email and click the link to continue.
               </>
             )}
           </CardDescription>
@@ -42,28 +42,26 @@ export function CheckInboxForm({
 
         <CardContent>
           <div className="flex flex-col gap-4">
-            <div className="bg-muted rounded-lg p-4 text-sm">
-              <p className="mb-2 font-medium">Next steps:</p>
+            <div className="bg-muted flex flex-col gap-2 rounded-lg p-4 text-sm">
+              <p className="font-medium">Next steps</p>
               <ol className="text-muted-foreground flex list-inside list-decimal flex-col gap-1">
-                <li>Check your email inbox</li>
-                <li>Click the magic sign-in link</li>
+                <li>Open the latest email</li>
+                <li>Click the secure sign-in link</li>
                 <li>Continue to your account</li>
               </ol>
             </div>
 
             <Field>
-              <Link href="/signin" className="w-full">
-                <Button type="button" className="w-full">
-                  Back to Sign In
-                </Button>
-              </Link>
+              <Button asChild className="w-full">
+                <Link href="/signin">Back to sign in</Link>
+              </Button>
               <FieldDescription className="text-center">
-                Didn&apos;t receive the email? Check your spam folder or{" "}
+                Didn&apos;t receive it? Check spam or{" "}
                 <Link
-                  href="/signin"
+                  href="/signin/link"
                   className="hover:text-primary underline underline-offset-4"
                 >
-                  try again
+                  request another link
                 </Link>
                 .
               </FieldDescription>

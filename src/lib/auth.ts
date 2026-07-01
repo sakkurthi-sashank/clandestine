@@ -18,8 +18,8 @@ export const auth = betterAuth({
         await resend.emails.send({
           from: env.RESEND_FROM_EMAIL,
           to: email,
-          subject: "Sign In to your account",
-          html: `<p>Click <a href="${url}">here</a> to sign in.</p>`,
+          subject: "Your sign-in link",
+          html: `<p>Use this secure link to sign in:</p><p><a href="${url}">Sign in</a></p>`,
         });
       },
     }),
@@ -36,7 +36,7 @@ export const auth = betterAuth({
         from: env.RESEND_FROM_EMAIL,
         to: user.email,
         subject: "Reset your password",
-        html: `<p>Click <a href="${url}">here</a> to reset your password.</p>`,
+        html: `<p>Use this link to reset your password:</p><p><a href="${url}">Reset password</a></p>`,
       });
     },
   },
@@ -46,7 +46,7 @@ export const auth = betterAuth({
         from: env.RESEND_FROM_EMAIL,
         to: user.email,
         subject: "Verify your email",
-        html: `<p>Click <a href="${url}">here</a> to verify your email address.</p>`,
+        html: `<p>Use this link to verify your email address:</p><p><a href="${url}">Verify email</a></p>`,
       });
     },
     sendOnSignUp: true,

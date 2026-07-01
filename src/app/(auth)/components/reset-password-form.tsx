@@ -112,23 +112,21 @@ export function ResetPasswordForm({
             </CardTitle>
             <CardDescription>
               This password reset link is invalid, missing, or has expired.
-              Please request a new one.
+              Request a new link to continue.
             </CardDescription>
           </CardHeader>
 
           <CardContent>
             <Field>
-              <Link href="/forgot-password" className="w-full">
-                <Button type="button" className="w-full">
-                  Request New Link
-                </Button>
-              </Link>
+              <Button asChild className="w-full">
+                <Link href="/forgot-password">Request new link</Link>
+              </Button>
               <FieldDescription className="text-center">
                 <Link
                   href="/signin"
                   className="hover:text-primary underline underline-offset-4"
                 >
-                  Back to Sign In
+                  Back to sign in
                 </Link>
               </FieldDescription>
             </Field>
@@ -144,21 +142,19 @@ export function ResetPasswordForm({
         <Card className="border-0 bg-transparent shadow-none">
           <CardHeader className="gap-1 text-left">
             <CardTitle className="text-2xl font-semibold">
-              Password reset successful
+              Password updated
             </CardTitle>
             <CardDescription>
-              Your password has been successfully reset. You can now sign in
-              with your new password.
+              Your password has been reset. You can now sign in with the new
+              password.
             </CardDescription>
           </CardHeader>
 
           <CardContent>
             <Field>
-              <Link href="/signin" className="w-full">
-                <Button type="button" className="w-full">
-                  Sign In
-                </Button>
-              </Link>
+              <Button asChild className="w-full">
+                <Link href="/signin">Sign in</Link>
+              </Button>
             </Field>
           </CardContent>
         </Card>
@@ -182,14 +178,14 @@ export function ResetPasswordForm({
         <CardContent>
           <form onSubmit={form.handleSubmit(handleResetPassword)} noValidate>
             <FieldGroup>
-              <div className="flex flex-col space-y-3">
+              <div className="flex flex-col gap-3">
                 <Controller
                   name="password"
                   control={form.control}
                   render={({ field, fieldState }) => (
                     <Field data-invalid={fieldState.invalid}>
                       <FieldLabel htmlFor="form-password">
-                        New Password
+                        New password
                       </FieldLabel>
                       <Input
                         {...field}
@@ -213,7 +209,7 @@ export function ResetPasswordForm({
                   render={({ field, fieldState }) => (
                     <Field data-invalid={fieldState.invalid}>
                       <FieldLabel htmlFor="form-confirm-password">
-                        Confirm Password
+                        Confirm password
                       </FieldLabel>
                       <Input
                         {...field}
@@ -240,14 +236,14 @@ export function ResetPasswordForm({
 
                 <Field>
                   <Button type="submit" className="w-full" loading={isLoading}>
-                    Reset Password
+                    Reset password
                   </Button>
                   <FieldDescription className="text-center">
                     <Link
                       href="/signin"
                       className="hover:text-primary underline underline-offset-4"
                     >
-                      Back to Sign In
+                      Back to sign in
                     </Link>
                   </FieldDescription>
                 </Field>

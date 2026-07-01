@@ -27,7 +27,6 @@ import { env } from "@/env";
 import { useRouter } from "next/navigation";
 import { authClient } from "@/lib/auth-client";
 import React from "react";
-import { MagicLinkEmailInput } from "./magic-link-email-input";
 
 const formSchema = z.object({
   name: z
@@ -106,7 +105,7 @@ export function SignUpForm({
             Create your account
           </CardTitle>
           <CardDescription>
-            Choose how you&apos;d like to sign up
+            Start with Google or create a password.
           </CardDescription>
         </CardHeader>
 
@@ -119,19 +118,17 @@ export function SignUpForm({
                     variant="outline"
                     type="button"
                     onClick={signUpWithGoogle}
-                    className="flex w-full items-center justify-center gap-2"
+                    className="relative w-full px-12 text-center has-data-[icon=inline-start]:px-12 [&_[data-icon=inline-start]]:absolute [&_[data-icon=inline-start]]:left-4"
                     disabled={isLoading}
                   >
-                    <GoogleIcon />
+                    <GoogleIcon data-icon="inline-start" />
                     Sign up with Google
                   </Button>
                 </Field>
-
-                <MagicLinkEmailInput disabled={isLoading} />
               </FieldGroup>
 
               <FieldSeparator className="*:data-[slot=field-separator-content]:bg-background">
-                Or create with password
+                Or create with email and password
               </FieldSeparator>
 
               <div className="flex flex-col gap-3">
@@ -140,7 +137,7 @@ export function SignUpForm({
                   control={form.control}
                   render={({ field, fieldState }) => (
                     <Field data-invalid={fieldState.invalid}>
-                      <FieldLabel htmlFor="form-name">Full Name</FieldLabel>
+                      <FieldLabel htmlFor="form-name">Full name</FieldLabel>
                       <Input
                         {...field}
                         id="form-name"
@@ -199,6 +196,11 @@ export function SignUpForm({
                       {fieldState.invalid && (
                         <FieldError errors={[fieldState.error]} />
                       )}
+                      {!fieldState.invalid && (
+                        <FieldDescription>
+                          Use at least 6 characters.
+                        </FieldDescription>
+                      )}
                     </Field>
                   )}
                 />
@@ -212,7 +214,7 @@ export function SignUpForm({
 
                 <Field>
                   <Button type="submit" className="w-full" loading={isLoading}>
-                    Sign Up
+                    Create account
                   </Button>
                   <FieldDescription className="text-center">
                     Already have an account?{" "}

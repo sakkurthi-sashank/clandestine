@@ -77,19 +77,16 @@ export function ForgotPasswordForm({
               Check your email
             </CardTitle>
             <CardDescription>
-              If an account exists with this email address, we&apos;ve sent a
-              password reset link. Please check your inbox and follow the
-              instructions to reset your password.
+              If an account exists for that email, we&apos;ve sent a password
+              reset link.
             </CardDescription>
           </CardHeader>
 
           <CardContent>
             <Field>
-              <Link href="/signin" className="w-full">
-                <Button type="button" className="w-full">
-                  Back to Sign In
-                </Button>
-              </Link>
+              <Button asChild className="w-full">
+                <Link href="/signin">Back to sign in</Link>
+              </Button>
               <FieldDescription className="text-center">
                 Didn&apos;t receive the email?{" "}
                 <button
@@ -108,21 +105,21 @@ export function ForgotPasswordForm({
 
   return (
     <div className={cn("flex flex-col gap-6", className)} {...props}>
-      <div className="flex flex-col gap-6 py-6">
+      <Card className="border-0 bg-transparent shadow-none">
         <CardHeader className="gap-1 text-left">
           <CardTitle className="text-2xl font-semibold">
             Reset your password
           </CardTitle>
           <CardDescription>
-            Enter your email address and we&apos;ll send you a link to reset
-            your password
+            Enter the email linked to your account. If it exists, we&apos;ll
+            send a reset link.
           </CardDescription>
         </CardHeader>
 
         <CardContent>
           <form onSubmit={form.handleSubmit(handleForgotPassword)} noValidate>
             <FieldGroup>
-              <div className="flex flex-col space-y-3">
+              <div className="flex flex-col gap-3">
                 <Controller
                   name="email"
                   control={form.control}
@@ -156,7 +153,7 @@ export function ForgotPasswordForm({
 
                 <Field>
                   <Button type="submit" className="w-full" loading={isLoading}>
-                    Send Reset Link
+                    Send reset link
                   </Button>
                   <FieldDescription className="text-center">
                     Remember your password?{" "}
@@ -172,7 +169,7 @@ export function ForgotPasswordForm({
             </FieldGroup>
           </form>
         </CardContent>
-      </div>
+      </Card>
     </div>
   );
 }
