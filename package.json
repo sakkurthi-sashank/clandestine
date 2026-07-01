@@ -13,8 +13,10 @@
     "dev": "next dev --turbo",
     "format:check": "prettier --check \"**/*.{ts,tsx,js,jsx,mdx}\" --cache",
     "format:write": "prettier --write \"**/*.{ts,tsx,js,jsx,mdx}\" --cache",
+    "hooks:install": "git config core.hooksPath .githooks",
     "lint": "next lint",
     "lint:fix": "next lint --fix",
+    "precommit": "pnpm format:check && pnpm lint && pnpm build",
     "preview": "next build && next start",
     "start": "next start",
     "typecheck": "tsc --noEmit"
