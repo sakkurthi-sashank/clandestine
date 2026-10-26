@@ -1,5 +1,4 @@
 import { createCallerFactory, createTRPCRouter } from "@/server/api/trpc";
-import { assetsRouter } from "@/server/api/routers/assets";
 import { healthRouter } from "@/server/api/routers/health";
 import { promptsRouter } from "@/server/api/routers/prompts";
 
@@ -9,7 +8,6 @@ import { promptsRouter } from "@/server/api/routers/prompts";
  * All routers added in /api/routers should be manually added here.
  */
 export const appRouter = createTRPCRouter({
-  assets: assetsRouter,
   health: healthRouter,
   prompts: promptsRouter,
 });

@@ -11,7 +11,7 @@ import {
   SidebarHeader,
 } from "@/components/ui/sidebar";
 import { usePathname } from "next/navigation";
-import { Images, LayoutDashboard, TextQuote } from "lucide-react";
+import { BookOpenText, LayoutGrid } from "lucide-react";
 import { BrandLogo } from "@/components/brand-logo";
 import Link from "next/link";
 
@@ -20,17 +20,12 @@ const data = {
     {
       title: "Dashboard",
       href: "/",
-      icon: LayoutDashboard,
+      icon: LayoutGrid,
     },
     {
-      title: "Assets",
-      href: "/assets",
-      icon: Images,
-    },
-    {
-      title: "Prompts",
+      title: "Prompt Library",
       href: "/prompts",
-      icon: TextQuote,
+      icon: BookOpenText,
     },
   ],
 };
