@@ -13,6 +13,7 @@ import {
 import { usePathname } from "next/navigation";
 import { Images, LayoutDashboard, TextQuote } from "lucide-react";
 import { BrandLogo } from "@/components/brand-logo";
+import Link from "next/link";
 
 const data = {
   navMain: [
@@ -48,7 +49,13 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
   return (
     <Sidebar collapsible="none" {...props}>
       <SidebarHeader className="p-3">
-        <BrandLogo width={130} height={20} />
+        <Link
+          href="/"
+          aria-label="Go to home"
+          className="focus-visible:ring-ring/50 inline-flex w-fit rounded-sm outline-none focus-visible:ring-3"
+        >
+          <BrandLogo width={130} height={20} />
+        </Link>
       </SidebarHeader>
       <SidebarContent>
         <NavMain items={dataWithActiveStates.navMain} />
