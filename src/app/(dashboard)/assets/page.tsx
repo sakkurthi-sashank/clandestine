@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { supportedAssetImageTypeSet } from "@/lib/assets";
+import { getErrorMessage } from "@/lib/errors";
 import { api } from "@/trpc/react";
 
 import { AssetCard } from "./_components/asset-card";
@@ -242,7 +243,7 @@ export default function AssetsPage() {
       setUploadOpen(false);
       await utils.assets.list.invalidate();
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Upload failed");
+      toast.error(getErrorMessage(error, "Upload failed. Please try again."));
       throw error;
     } finally {
       setUploading(false);
@@ -255,7 +256,7 @@ export default function AssetsPage() {
   }
 
   return (
-    <main className="flex flex-1 overflow-y-scroll">
+    <main className="flex flex-1 overflow-y-auto">
       <div className="mx-auto flex w-full max-w-5xl flex-col gap-6 px-4 py-8 md:px-6">
         <header>
           <h1 className="text-3xl font-semibold tracking-tight">Assets</h1>
@@ -287,7 +288,10 @@ export default function AssetsPage() {
           <AssetListSkeleton />
         ) : listQuery.error ? (
           <div className="border-destructive/30 bg-destructive/10 text-destructive rounded-lg border p-4 text-sm">
-            {listQuery.error.message}
+            {getErrorMessage(
+              listQuery.error,
+              "We couldn't load your assets. Please try again.",
+            )}
           </div>
         ) : assets.length ? (
           <div className="grid w-full grid-cols-1 gap-4 pb-6 sm:grid-cols-2 lg:grid-cols-3">

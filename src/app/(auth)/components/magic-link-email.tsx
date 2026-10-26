@@ -50,6 +50,7 @@ export function MagicLinkEmailForm({
       email: data.email,
       name,
       callbackURL: env.NEXT_PUBLIC_BASE_URL,
+      errorCallbackURL: `${env.NEXT_PUBLIC_BASE_URL}/auth/error`,
     });
 
     if (response.data?.status) {

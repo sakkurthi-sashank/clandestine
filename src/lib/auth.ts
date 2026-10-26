@@ -12,6 +12,9 @@ export const auth = betterAuth({
   advanced: {
     cookiePrefix: "auth-token",
   },
+  onAPIError: {
+    errorURL: `${env.NEXT_PUBLIC_BASE_URL}/auth/error`,
+  },
   plugins: [
     magicLink({
       sendMagicLink: async ({ email, url }) => {

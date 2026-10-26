@@ -217,7 +217,7 @@ export const assetsRouter = createTRPCRouter({
         });
 
       if (!asset) {
-        throw new TRPCError({ code: "NOT_FOUND" });
+        throw new TRPCError({ code: "NOT_FOUND", message: "Asset not found." });
       }
 
       return ctx.db.asset.delete({

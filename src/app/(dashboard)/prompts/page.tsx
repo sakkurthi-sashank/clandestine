@@ -6,6 +6,7 @@ import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { getErrorMessage } from "@/lib/errors";
 import { api } from "@/trpc/react";
 
 import { PromptCard } from "./_components/prompt-card";
@@ -37,7 +38,12 @@ export default function PromptsPage() {
     return items.filter((prompt) => matchesSearch(prompt, trimmedSearch));
   }, [listQuery.data, trimmedSearch]);
   const isLoading = listQuery.isPending;
-  const error = listQuery.error?.message;
+  const error = listQuery.error
+    ? getErrorMessage(
+        listQuery.error,
+        "We couldn't load your prompts. Please try again.",
+      )
+    : undefined;
 
   const createPrompt = api.prompts.create.useMutation({
     onError: () => {
@@ -85,7 +91,7 @@ export default function PromptsPage() {
   }
 
   return (
-    <main className="flex flex-1 overflow-y-scroll">
+    <main className="flex flex-1 overflow-y-auto">
       <div className="mx-auto flex w-full max-w-5xl flex-col gap-6 px-4 py-8 md:px-6">
         <header>
           <h1 className="text-3xl font-semibold tracking-tight">Prompts</h1>
@@ -153,7 +159,14 @@ export default function PromptsPage() {
       <PromptFormDialog
         open={createOpen}
         isSubmitting={createPrompt.isPending}
-        error={createPrompt.error?.message}
+        error={
+          createPrompt.error
+            ? getErrorMessage(
+                createPrompt.error,
+                "We couldn't create this prompt. Please try again.",
+              )
+            : undefined
+        }
         onOpenChange={(open) => {
           if (!open) createPrompt.reset();
           setCreateOpen(open);
@@ -165,7 +178,14 @@ export default function PromptsPage() {
         open={Boolean(editingPrompt)}
         prompt={editingPrompt}
         isSubmitting={updatePrompt.isPending}
-        error={updatePrompt.error?.message}
+        error={
+          updatePrompt.error
+            ? getErrorMessage(
+                updatePrompt.error,
+                "We couldn't update this prompt. Please try again.",
+              )
+            : undefined
+        }
         onOpenChange={(open) => {
           if (!open) {
             updatePrompt.reset();

@@ -6,9 +6,9 @@
  * TL;DR - This is where all the tRPC server stuff is created and plugged in. The pieces you will
  * need to use are documented accordingly near the end.
  */
-import { initTRPC } from "@trpc/server";
+import { initTRPC, TRPCError } from "@trpc/server";
 import superjson from "superjson";
-import { ZodError } from "zod";
+import { ZodError, z } from "zod";
 
 import { db } from "@/server/db";
 import { auth } from "@/lib/auth";
@@ -49,10 +49,14 @@ const t = initTRPC.context<typeof createTRPCContext>().create({
   errorFormatter({ shape, error }) {
     return {
       ...shape,
+      message:
+        error.code === "INTERNAL_SERVER_ERROR"
+          ? "Something went wrong. Please try again."
+          : shape.message,
       data: {
         ...shape.data,
         zodError:
-          error.cause instanceof ZodError ? error.cause.flatten() : null,
+          error.cause instanceof ZodError ? z.flattenError(error.cause) : null,
       },
     };
   },
@@ -122,7 +126,10 @@ export const privateProcedure = t.procedure
   .use(timingMiddleware)
   .use(async ({ ctx, next }) => {
     if (!ctx.session?.user) {
-      throw new Error("UNAUTHORIZED");
+      throw new TRPCError({
+        code: "UNAUTHORIZED",
+        message: "Please sign in to continue.",
+      });
     }
     return next({
       ctx: {
