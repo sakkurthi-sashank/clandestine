@@ -1,6 +1,8 @@
 import { createCallerFactory, createTRPCRouter } from "@/server/api/trpc";
+import { feedbackRouter } from "@/server/api/routers/feedback";
 import { healthRouter } from "@/server/api/routers/health";
 import { promptsRouter } from "@/server/api/routers/prompts";
+import { supportRouter } from "@/server/api/routers/support";
 
 /**
  * This is the primary router for your server.
@@ -10,6 +12,8 @@ import { promptsRouter } from "@/server/api/routers/prompts";
 export const appRouter = createTRPCRouter({
   health: healthRouter,
   prompts: promptsRouter,
+  feedback: feedbackRouter,
+  support: supportRouter,
 });
 
 // export type definition of API

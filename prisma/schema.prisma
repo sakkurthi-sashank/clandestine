@@ -8,16 +8,18 @@ datasource db {
 }
 
 model User {
-  id            String    @id
-  name          String
-  email         String
-  emailVerified Boolean   @default(false)
-  image         String?
-  createdAt     DateTime  @default(now())
-  updatedAt     DateTime  @default(now()) @updatedAt
-  sessions      Session[]
-  accounts      Account[]
-  prompts       Prompt[]
+  id              String           @id
+  name            String
+  email           String
+  emailVerified   Boolean          @default(false)
+  image           String?
+  createdAt       DateTime         @default(now())
+  updatedAt       DateTime         @default(now()) @updatedAt
+  sessions        Session[]
+  accounts        Account[]
+  prompts         Prompt[]
+  feedback        Feedback[]
+  supportRequests SupportRequest[]
 
   @@unique([email])
   @@map("user")
@@ -34,6 +36,70 @@ model Prompt {
 
   @@index([userId, updatedAt])
   @@map("prompt")
+}
+
+enum FeedbackCategory {
+  BUG
+  FEATURE
+  IMPROVEMENT
+  OTHER
+
+  @@map("feedback_category")
+}
+
+model Feedback {
+  id           String           @id @default(cuid())
+  category     FeedbackCategory
+  rating       Int?
+  message      String
+  allowContact Boolean          @default(false) @map("allow_contact")
+  userId       String           @map("user_id")
+  createdAt    DateTime         @default(now()) @map("created_at")
+  user         User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+  @@map("feedback")
+}
+
+enum SupportTopic {
+  ACCOUNT
+  TECHNICAL
+  CONNECTORS
+  OTHER
+
+  @@map("support_topic")
+}
+
+enum SupportPriority {
+  LOW
+  NORMAL
+  HIGH
+  URGENT
+
+  @@map("support_priority")
+}
+
+enum SupportStatus {
+  OPEN
+  RESOLVED
+
+  @@map("support_status")
+}
+
+model SupportRequest {
+  id        String          @id @default(cuid())
+  topic     SupportTopic
+  priority  SupportPriority @default(NORMAL)
+  status    SupportStatus   @default(OPEN)
+  subject   String
+  message   String
+  userId    String          @map("user_id")
+  createdAt DateTime        @default(now()) @map("created_at")
+  updatedAt DateTime        @default(now()) @updatedAt @map("updated_at")
+  user      User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+  @@map("support_request")
 }
 
 model Session {

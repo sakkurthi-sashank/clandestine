@@ -9,6 +9,7 @@ import { Input } from "@/components/ui/input";
 import { getErrorMessage } from "@/lib/errors";
 import { api } from "@/trpc/react";
 
+import { PageHeader } from "../_components/page-header";
 import { PromptCard } from "./_components/prompt-card";
 import { PromptFormDialog } from "./_components/prompt-form-dialog";
 import { PromptListSkeleton } from "./_components/prompt-list-skeleton";
@@ -93,15 +94,10 @@ export default function PromptsPage() {
   return (
     <main className="flex flex-1 overflow-y-auto">
       <div className="mx-auto flex w-full max-w-5xl flex-col gap-6 px-4 py-8 md:px-6">
-        <header>
-          <h1 className="text-3xl font-semibold tracking-tight">
-            Prompt Library
-          </h1>
-          <p className="text-muted-foreground max-w-2xl text-base leading-7">
-            Create predefined prompts, keep them organized, and reuse them
-            whenever you need.
-          </p>
-        </header>
+        <PageHeader
+          title="Prompt Library"
+          description="Create predefined prompts, keep them organized, and reuse them whenever you need."
+        />
 
         <div className="flex w-full flex-col items-center justify-between gap-3 sm:flex-row">
           <div className="relative w-full sm:max-w-md">

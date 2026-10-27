@@ -13,6 +13,7 @@ import { useRouter } from "next/navigation";
 
 export function NavMain({
   items,
+  className,
 }: {
   items: {
     title: string;
@@ -20,13 +21,14 @@ export function NavMain({
     icon?: LucideIcon;
     active?: boolean;
   }[];
+  className?: string;
 }) {
   const router = useRouter();
 
   return (
-    <SidebarGroup>
+    <SidebarGroup className={className}>
       <SidebarGroupContent className="flex flex-col">
-        <SidebarMenu className="gap-0.5">
+        <SidebarMenu className="gap-1">
           {items.map((item) => {
             return (
               <SidebarMenuItem key={item.title}>

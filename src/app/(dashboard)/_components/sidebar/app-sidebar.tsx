@@ -11,35 +11,69 @@ import {
   SidebarHeader,
 } from "@/components/ui/sidebar";
 import { usePathname } from "next/navigation";
-import { BookOpenText, LayoutGrid } from "lucide-react";
+import {
+  BookOpenText,
+  Cable,
+  HelpCircle,
+  LayoutGrid,
+  MessageSquare,
+  Settings,
+  Workflow,
+} from "lucide-react";
 import { BrandLogo } from "@/components/brand-logo";
 import Link from "next/link";
+import { Separator } from "@/components/ui/separator";
 
-const data = {
-  navMain: [
-    {
-      title: "Dashboard",
-      href: "/",
-      icon: LayoutGrid,
-    },
-    {
-      title: "Prompt Library",
-      href: "/prompts",
-      icon: BookOpenText,
-    },
-  ],
-};
+const topNavItems = [
+  {
+    title: "Dashboard",
+    href: "/",
+    icon: LayoutGrid,
+  },
+  {
+    title: "Workflows",
+    href: "/workflows",
+    icon: Workflow,
+  },
+  {
+    title: "Prompt Library",
+    href: "/prompts",
+    icon: BookOpenText,
+  },
+  {
+    title: "Connectors",
+    href: "/integrations",
+    icon: Cable,
+  },
+];
+
+const bottomNavItems = [
+  {
+    title: "Help",
+    href: "/help",
+    icon: HelpCircle,
+  },
+  {
+    title: "Feedback",
+    href: "/feedback",
+    icon: MessageSquare,
+  },
+  {
+    title: "Settings",
+    href: "/settings",
+    icon: Settings,
+  },
+];
+
+function isActive(href: string, pathname: string) {
+  return href === "/" ? pathname === "/" : pathname.startsWith(href);
+}
 
 export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
   const pathname = usePathname();
 
-  const dataWithActiveStates = {
-    ...data,
-    navMain: data.navMain.map((item) => ({
-      ...item,
-      active: item.href === pathname,
-    })),
-  };
+  const withActiveState = (items: typeof topNavItems) =>
+    items.map((item) => ({ ...item, active: isActive(item.href, pathname) }));
 
   return (
     <Sidebar collapsible="none" {...props}>
@@ -53,9 +87,11 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
         </Link>
       </SidebarHeader>
       <SidebarContent>
-        <NavMain items={dataWithActiveStates.navMain} />
+        <NavMain items={withActiveState(topNavItems)} />
       </SidebarContent>
       <SidebarFooter>
+        <NavMain className="p-0" items={withActiveState(bottomNavItems)} />
+        <Separator />
         <NavUser />
       </SidebarFooter>
     </Sidebar>
