@@ -80,7 +80,6 @@ export function SignUpForm({
       });
 
       if (response.data?.user) {
-        // Redirect to verify email page if email verification is required
         router.push(`/verify-email?email=${encodeURIComponent(data.email)}`);
         return;
       }

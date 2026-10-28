@@ -22,20 +22,6 @@ export async function middleware(request: NextRequest) {
 export const config = {
   runtime: "nodejs",
   matcher: [
-    /*
-     * Match all request paths except for the ones starting with:
-     * - api (API routes)
-     * - _next/static (static files)
-     * - _next/image (image optimization files)
-     * - favicon.ico, *.svg, *.png, *.jpg, *.jpeg, *.gif, *.webp (image files)
-     * - signin (signin page)
-     * - signup (signup page)
-     * - forgot-password (forgot password page)
-     * - reset-password (reset password page)
-     * - verify-email (email verification page)
-     * - check-inbox (magic link sent page)
-     * - auth/error (auth error page)
-     */
     "/((?!api|_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico)$|signin|signup|forgot-password|reset-password|verify-email|check-inbox|auth/error).*)",
   ],
 };
