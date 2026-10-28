@@ -18,7 +18,7 @@ export function SidebarBrand() {
   const modKey = useModKey();
 
   return (
-    <div className="flex h-8 items-center justify-between pl-2 group-data-[collapsible=icon]:pl-0">
+    <div className="flex h-8 items-center justify-between pl-1.5 group-data-[collapsible=icon]:pl-0">
       <Link
         href="/"
         aria-label="Go to home"

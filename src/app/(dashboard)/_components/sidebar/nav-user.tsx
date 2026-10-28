@@ -47,14 +47,14 @@ export const NavUser = () => {
 
   return (
     <SidebarMenu>
-      <SidebarMenuItem className="flex h-12 items-center">
+      <SidebarMenuItem className="flex h-10 items-center">
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <SidebarMenuButton
               size="lg"
-              className="hover:bg-sidebar-accent/60 data-[state=open]:bg-sidebar-accent data-[state=open]:text-sidebar-accent-foreground cursor-pointer gap-2.5 px-2 transition-[width,height,padding,color,background-color] duration-150"
+              className="hover:bg-sidebar-accent/60 data-[state=open]:bg-sidebar-accent data-[state=open]:text-sidebar-accent-foreground h-10 cursor-pointer gap-1.5 pr-2 pl-1 transition-[width,height,padding,color,background-color] duration-150 group-data-[collapsible=icon]:p-1!"
             >
-              <Avatar className="size-8">
+              <Avatar size="sm">
                 <AvatarImage
                   src={session?.user.image ?? ""}
                   alt={session?.user.name}

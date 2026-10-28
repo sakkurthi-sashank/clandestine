@@ -86,7 +86,7 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
       </SidebarContent>
       <SidebarFooter>
         <NavMain className="p-0" items={withActiveState(bottomNavItems)} />
-        <SidebarSeparator className="group-data-[collapsible=icon]:mx-0" />
+        <SidebarSeparator className="group-data-[collapsible=icon]:mx-0 data-horizontal:w-auto" />
         <NavUser />
       </SidebarFooter>
     </Sidebar>
