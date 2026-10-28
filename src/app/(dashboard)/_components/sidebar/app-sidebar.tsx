@@ -5,13 +5,14 @@ import * as React from "react";
 import { NavMain } from "./nav-main";
 import { NavSearch } from "./nav-search";
 import { NavUser } from "./nav-user";
-import { SidebarBrand } from "./sidebar-brand";
+import { SidebarToggle } from "./sidebar-toggle";
 import { WorkspaceSwitcher } from "./workspace-switcher";
 import {
   Sidebar,
   SidebarContent,
   SidebarFooter,
   SidebarHeader,
+  SidebarRail,
   SidebarSeparator,
 } from "@/components/ui/sidebar";
 import { usePathname } from "next/navigation";
@@ -90,8 +91,10 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
   return (
     <Sidebar collapsible="icon" {...props}>
       <SidebarHeader className="gap-3 pt-3">
-        <SidebarBrand />
-        <WorkspaceSwitcher />
+        <div className="flex items-center gap-1">
+          <WorkspaceSwitcher />
+          <SidebarToggle />
+        </div>
         <NavSearch items={searchItems} />
       </SidebarHeader>
       <SidebarContent>
@@ -102,6 +105,7 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
         <SidebarSeparator className="group-data-[collapsible=icon]:mx-0 data-horizontal:w-auto" />
         <NavUser />
       </SidebarFooter>
+      <SidebarRail />
     </Sidebar>
   );
 }

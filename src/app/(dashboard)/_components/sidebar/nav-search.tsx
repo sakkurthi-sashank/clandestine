@@ -68,7 +68,7 @@ export function NavSearch({
               ),
             }}
             onClick={() => setOpen(true)}
-            className="border-sidebar-border bg-sidebar-accent/30 text-sidebar-foreground/60 hover:bg-sidebar-accent/60 hover:text-sidebar-foreground [&>svg]:text-sidebar-foreground/60 cursor-pointer gap-2.5 border text-[13px] font-medium transition-[width,height,padding,color,background-color] duration-150 group-data-[collapsible=icon]:border-transparent group-data-[collapsible=icon]:bg-transparent"
+            className="border-sidebar-border bg-sidebar-accent/30 text-sidebar-foreground/60 hover:bg-sidebar-accent/60 hover:text-sidebar-foreground [&>svg]:text-sidebar-foreground/60 cursor-pointer gap-2.5 border px-1.75 text-[13px] font-medium transition-[width,height,padding,color,background-color] duration-150 group-data-[collapsible=icon]:border-transparent group-data-[collapsible=icon]:bg-transparent group-data-[collapsible=icon]:p-[7px]!"
           >
             <Search strokeWidth={1.75} />
             <span>Search</span>

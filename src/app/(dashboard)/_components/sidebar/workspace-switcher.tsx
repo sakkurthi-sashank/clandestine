@@ -45,13 +45,13 @@ export function WorkspaceSwitcher() {
   const closeMobile = () => isMobile && setOpenMobile(false);
 
   return (
-    <SidebarMenu>
+    <SidebarMenu className="flex-1">
       <SidebarMenuItem>
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <SidebarMenuButton
               tooltip={current.name}
-              className="text-sidebar-foreground hover:bg-sidebar-accent/60 data-[state=open]:bg-sidebar-accent cursor-pointer gap-2.5 pl-1.5 text-[13px] font-medium transition-[width,height,padding,color,background-color] duration-150 group-data-[collapsible=icon]:p-1.5!"
+              className="text-sidebar-foreground hover:bg-sidebar-accent/60 data-[state=open]:bg-sidebar-accent cursor-pointer gap-2 pl-1.5 text-[13px] font-medium transition-[width,height,padding,color,background-color] duration-150 group-data-[collapsible=icon]:p-1.5!"
             >
               <WorkspaceAvatar
                 id={current.id}
@@ -61,7 +61,7 @@ export function WorkspaceSwitcher() {
               <span className="truncate">{current.name}</span>
               <ChevronsUpDown
                 strokeWidth={1.75}
-                className="text-sidebar-foreground/50 ml-auto size-4"
+                className="text-sidebar-foreground/50 size-4"
               />
             </SidebarMenuButton>
           </DropdownMenuTrigger>
