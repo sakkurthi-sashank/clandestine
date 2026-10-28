@@ -1,6 +1,6 @@
 "use client";
 
-import { LogOut, Moon, MoreVertical, Sun } from "lucide-react";
+import { ChevronsUpDown, LogOut, Moon, Sun } from "lucide-react";
 import * as React from "react";
 import { useTheme } from "next-themes";
 
@@ -27,7 +27,7 @@ import { Label } from "@/components/ui/label";
 export const NavUser = () => {
   const { isMobile } = useSidebar();
   const router = useRouter();
-  const { theme, setTheme } = useTheme();
+  const { resolvedTheme, setTheme } = useTheme();
   const [mounted, setMounted] = React.useState(false);
 
   const { data: session } = authClient.useSession();
@@ -42,7 +42,7 @@ export const NavUser = () => {
   };
 
   const toggleTheme = () => {
-    setTheme(theme === "dark" ? "light" : "dark");
+    setTheme(resolvedTheme === "dark" ? "light" : "dark");
   };
 
   return (
@@ -52,26 +52,27 @@ export const NavUser = () => {
           <DropdownMenuTrigger asChild>
             <SidebarMenuButton
               size="lg"
-              className="data-[state=open]:bg-sidebar-accent data-[state=open]:text-sidebar-accent-foreground"
+              className="hover:bg-sidebar-accent/60 data-[state=open]:bg-sidebar-accent data-[state=open]:text-sidebar-accent-foreground cursor-pointer gap-2.5 px-2 transition-[width,height,padding,color,background-color] duration-150"
             >
-              <Avatar className="h-8 w-8 rounded-lg">
+              <Avatar className="size-8">
                 <AvatarImage
                   src={session?.user.image ?? ""}
                   alt={session?.user.name}
                 />
-                <AvatarFallback className="rounded-lg">
-                  {session?.user.name.charAt(0)}
-                </AvatarFallback>
+                <AvatarFallback>{session?.user.name.charAt(0)}</AvatarFallback>
               </Avatar>
-              <div className="grid flex-1 text-left text-sm leading-tight">
-                <span className="truncate font-medium">
+              <div className="grid flex-1 gap-0.5 text-left leading-tight">
+                <span className="truncate text-[13px] font-medium">
                   {session?.user.name}
                 </span>
-                <span className="text-muted-foreground truncate text-xs">
+                <span className="text-sidebar-foreground/60 truncate text-xs">
                   {session?.user.email}
                 </span>
               </div>
-              <MoreVertical className="ml-auto size-4" />
+              <ChevronsUpDown
+                strokeWidth={1.75}
+                className="text-sidebar-foreground/50 ml-auto size-4"
+              />
             </SidebarMenuButton>
           </DropdownMenuTrigger>
           <DropdownMenuContent
@@ -82,12 +83,12 @@ export const NavUser = () => {
           >
             <DropdownMenuLabel className="p-0 font-normal">
               <div className="flex items-center gap-2 px-1 py-1.5 text-left text-sm">
-                <Avatar className="h-8 w-8 rounded-lg">
+                <Avatar className="size-8">
                   <AvatarImage
                     src={session?.user.image ?? ""}
                     alt={session?.user.name}
                   />
-                  <AvatarFallback className="rounded-lg">
+                  <AvatarFallback>
                     {session?.user.name.charAt(0)}
                   </AvatarFallback>
                 </Avatar>
@@ -119,7 +120,7 @@ export const NavUser = () => {
                     <Sun className="text-muted-foreground size-4" />
                     <Switch
                       id="theme-toggle"
-                      checked={theme === "dark"}
+                      checked={resolvedTheme === "dark"}
                       onCheckedChange={toggleTheme}
                       aria-label="Toggle theme"
                     />

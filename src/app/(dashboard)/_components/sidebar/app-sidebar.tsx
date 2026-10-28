@@ -3,12 +3,15 @@
 import * as React from "react";
 
 import { NavMain } from "./nav-main";
+import { NavSearch } from "./nav-search";
 import { NavUser } from "./nav-user";
+import { SidebarBrand } from "./sidebar-brand";
 import {
   Sidebar,
   SidebarContent,
   SidebarFooter,
   SidebarHeader,
+  SidebarSeparator,
 } from "@/components/ui/sidebar";
 import { usePathname } from "next/navigation";
 import {
@@ -20,9 +23,6 @@ import {
   Settings,
   Workflow,
 } from "lucide-react";
-import { BrandLogo } from "@/components/brand-logo";
-import Link from "next/link";
-import { Separator } from "@/components/ui/separator";
 
 const topNavItems = [
   {
@@ -76,22 +76,17 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
     items.map((item) => ({ ...item, active: isActive(item.href, pathname) }));
 
   return (
-    <Sidebar collapsible="none" {...props}>
-      <SidebarHeader className="p-3">
-        <Link
-          href="/"
-          aria-label="Go to home"
-          className="focus-visible:ring-ring/50 inline-flex w-fit rounded-sm outline-none focus-visible:ring-3"
-        >
-          <BrandLogo width={130} height={20} />
-        </Link>
+    <Sidebar collapsible="icon" {...props}>
+      <SidebarHeader className="gap-3 pt-3">
+        <SidebarBrand />
+        <NavSearch items={[...topNavItems, ...bottomNavItems]} />
       </SidebarHeader>
       <SidebarContent>
         <NavMain items={withActiveState(topNavItems)} />
       </SidebarContent>
       <SidebarFooter>
         <NavMain className="p-0" items={withActiveState(bottomNavItems)} />
-        <Separator />
+        <SidebarSeparator className="group-data-[collapsible=icon]:mx-0" />
         <NavUser />
       </SidebarFooter>
     </Sidebar>

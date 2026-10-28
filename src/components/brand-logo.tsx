@@ -28,3 +28,19 @@ export const BrandLogo = ({
     </div>
   );
 };
+
+export const BrandMark = ({ className }: { className?: string }) => {
+  return (
+    <svg
+      viewBox="0 5 38 38"
+      fill="none"
+      aria-hidden="true"
+      className={className}
+    >
+      <path
+        d="m14.25 5c0 7.8701-6.37994 14.25-14.25 14.25v9.5h14.25v14.25h9.5c0-7.8701 6.3799-14.25 14.25-14.25v-9.5h-14.25v-14.25z"
+        fill="#0d9488"
+      />
+    </svg>
+  );
+};

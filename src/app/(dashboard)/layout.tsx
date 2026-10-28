@@ -11,6 +11,10 @@ import { useRouter } from "next/navigation";
 import { useEffect } from "react";
 import { Spinner } from "@/components/ui/spinner";
 
+const isSidebarOpen = () =>
+  typeof document === "undefined" ||
+  !document.cookie.includes("sidebar_state=false");
+
 export default function MainLayout({
   children,
 }: {
@@ -40,6 +44,7 @@ export default function MainLayout({
   return (
     <>
       <SidebarProvider
+        defaultOpen={isSidebarOpen()}
         className="bg-sidebar h-svh min-h-svh overflow-hidden md:p-1.5"
         style={
           {
@@ -48,7 +53,10 @@ export default function MainLayout({
           } as React.CSSProperties
         }
       >
-        <AppSidebar variant="sidebar" className="bg-sidebar h-full border-0" />
+        <AppSidebar
+          variant="sidebar"
+          className="bg-sidebar h-full group-data-[side=left]:border-r-0"
+        />
         <SidebarInset className="md:bg-sidebar border-border/50 h-full min-h-0 overflow-hidden border md:rounded-xl">
           <div className="bg-layout flex min-h-full flex-1 flex-col overflow-hidden md:rounded-lg">
             <div className="sticky top-0 z-40 mt-2 flex items-center px-3 md:hidden">
