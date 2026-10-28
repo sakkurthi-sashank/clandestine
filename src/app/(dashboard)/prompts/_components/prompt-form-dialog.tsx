@@ -41,7 +41,7 @@ export function PromptFormDialog({
     setContent(prompt?.content ?? "");
   }, [open, prompt]);
 
-  async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
+  async function handleSubmit(event: React.SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
     await onSubmit({
       name,

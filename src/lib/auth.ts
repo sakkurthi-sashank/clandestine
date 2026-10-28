@@ -2,11 +2,32 @@ import { betterAuth } from "better-auth";
 import { prismaAdapter } from "better-auth/adapters/prisma";
 import { prisma } from "@/services/db";
 import { nextCookies } from "better-auth/next-js";
-import { magicLink } from "better-auth/plugins";
+import { magicLink, organization } from "better-auth/plugins";
 import { Resend } from "resend";
 import { env } from "@/env";
+import {
+  INVITATION_EXPIRES_IN_DAYS,
+  ROLE_DETAILS,
+  toWorkspaceRole,
+} from "@/lib/workspace";
 
 const resend = new Resend(env.RESEND_API_KEY);
+
+async function sendEmail(email: { to: string; subject: string; html: string }) {
+  await resend.emails.send({
+    from: env.RESEND_FROM_EMAIL,
+    ...email,
+  });
+}
+
+const escapeHtml = (value: string) =>
+  value.replace(
+    /[&<>"']/g,
+    (char) =>
+      ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[
+        char
+      ]!,
+  );
 
 export const auth = betterAuth({
   advanced: {
@@ -18,16 +39,54 @@ export const auth = betterAuth({
   plugins: [
     magicLink({
       sendMagicLink: async ({ email, url }) => {
-        await resend.emails.send({
-          from: env.RESEND_FROM_EMAIL,
+        await sendEmail({
           to: email,
           subject: "Your sign-in link",
           html: `<p>Use this secure link to sign in:</p><p><a href="${url}">Sign in</a></p>`,
         });
       },
     }),
+    organization({
+      invitationExpiresIn: INVITATION_EXPIRES_IN_DAYS * 24 * 60 * 60,
+      sendInvitationEmail: async ({
+        id,
+        email,
+        role,
+        organization,
+        inviter,
+      }) => {
+        const url = `${env.NEXT_PUBLIC_BASE_URL}/invite/${id}`;
+        const roleLabel = ROLE_DETAILS[toWorkspaceRole(role)].label;
+
+        await sendEmail({
+          to: email,
+          subject: `${inviter.user.name} invited you to ${organization.name}`,
+          html: `<p>${escapeHtml(inviter.user.name)} (${escapeHtml(inviter.user.email)}) invited you to join <strong>${escapeHtml(organization.name)}</strong> as ${roleLabel === "Admin" ? "an" : "a"} ${roleLabel}.</p><p><a href="${url}">Accept invitation</a></p><p>This invitation expires in ${INVITATION_EXPIRES_IN_DAYS} days. If you weren't expecting it, you can ignore this email.</p>`,
+        });
+      },
+    }),
     nextCookies(),
   ],
+  databaseHooks: {
+    session: {
+      create: {
+        before: async (session) => {
+          const membership = await prisma.member.findFirst({
+            where: { userId: session.userId },
+            orderBy: { createdAt: "asc" },
+            select: { organizationId: true },
+          });
+
+          return {
+            data: {
+              ...session,
+              activeOrganizationId: membership?.organizationId ?? null,
+            },
+          };
+        },
+      },
+    },
+  },
   database: prismaAdapter(prisma, {
     provider: "postgresql",
   }),
@@ -35,8 +94,7 @@ export const auth = betterAuth({
     requireEmailVerification: true,
     enabled: true,
     sendResetPassword: async ({ user, url }) => {
-      await resend.emails.send({
-        from: env.RESEND_FROM_EMAIL,
+      await sendEmail({
         to: user.email,
         subject: "Reset your password",
         html: `<p>Use this link to reset your password:</p><p><a href="${url}">Reset password</a></p>`,
@@ -45,8 +103,7 @@ export const auth = betterAuth({
   },
   emailVerification: {
     sendVerificationEmail: async ({ user, url }) => {
-      await resend.emails.send({
-        from: env.RESEND_FROM_EMAIL,
+      await sendEmail({
         to: user.email,
         subject: "Verify your email",
         html: `<p>Use this link to verify your email address:</p><p><a href="${url}">Verify email</a></p>`,

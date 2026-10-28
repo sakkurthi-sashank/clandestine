@@ -6,6 +6,7 @@ import { NavMain } from "./nav-main";
 import { NavSearch } from "./nav-search";
 import { NavUser } from "./nav-user";
 import { SidebarBrand } from "./sidebar-brand";
+import { WorkspaceSwitcher } from "./workspace-switcher";
 import {
   Sidebar,
   SidebarContent,
@@ -21,6 +22,7 @@ import {
   LayoutGrid,
   MessageSquare,
   Settings,
+  Users,
   Workflow,
 } from "lucide-react";
 
@@ -65,6 +67,16 @@ const bottomNavItems = [
   },
 ];
 
+const searchItems = [
+  ...topNavItems,
+  ...bottomNavItems,
+  {
+    title: "Members",
+    href: "/settings/members",
+    icon: Users,
+  },
+];
+
 function isActive(href: string, pathname: string) {
   return href === "/" ? pathname === "/" : pathname.startsWith(href);
 }
@@ -79,7 +91,8 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
     <Sidebar collapsible="icon" {...props}>
       <SidebarHeader className="gap-3 pt-3">
         <SidebarBrand />
-        <NavSearch items={[...topNavItems, ...bottomNavItems]} />
+        <WorkspaceSwitcher />
+        <NavSearch items={searchItems} />
       </SidebarHeader>
       <SidebarContent>
         <NavMain items={withActiveState(topNavItems)} />

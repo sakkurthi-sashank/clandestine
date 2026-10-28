@@ -10,6 +10,7 @@ import { authClient } from "@/lib/auth-client";
 import { useRouter } from "next/navigation";
 import { useEffect } from "react";
 import { Spinner } from "@/components/ui/spinner";
+import { WorkspaceGate } from "./_components/workspace/workspace-gate";
 
 const isSidebarOpen = () =>
   typeof document === "undefined" ||
@@ -42,7 +43,7 @@ export default function MainLayout({
   }
 
   return (
-    <>
+    <WorkspaceGate>
       <SidebarProvider
         defaultOpen={isSidebarOpen()}
         className="bg-sidebar h-svh min-h-svh overflow-hidden md:p-1.5"
@@ -66,6 +67,6 @@ export default function MainLayout({
           </div>
         </SidebarInset>
       </SidebarProvider>
-    </>
+    </WorkspaceGate>
   );
 }
