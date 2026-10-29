@@ -95,7 +95,7 @@ export default function PromptsPage() {
     <main className="flex flex-1 overflow-y-auto">
       <div className="mx-auto flex w-full max-w-5xl flex-col gap-6 px-4 py-8 md:px-6">
         <PageHeader
-          title="Prompt Library"
+          title="Prompt library"
           description="Create predefined prompts, keep them organized, and reuse them whenever you need."
         />
 
@@ -117,7 +117,7 @@ export default function PromptsPage() {
             className="w-full sm:w-auto"
           >
             <Plus className="size-4" />
-            Create Prompt
+            Create prompt
           </Button>
         </div>
 

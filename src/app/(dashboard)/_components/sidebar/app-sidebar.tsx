@@ -17,14 +17,13 @@ import {
 } from "@/components/ui/sidebar";
 import { usePathname } from "next/navigation";
 import {
-  BookOpenText,
   Cable,
   HelpCircle,
   LayoutGrid,
   MessageSquare,
+  ScrollText,
   Settings,
   Users,
-  Workflow,
 } from "lucide-react";
 
 const topNavItems = [
@@ -34,14 +33,9 @@ const topNavItems = [
     icon: LayoutGrid,
   },
   {
-    title: "Workflows",
-    href: "/workflows",
-    icon: Workflow,
-  },
-  {
-    title: "Prompt Library",
+    title: "Prompts",
     href: "/prompts",
-    icon: BookOpenText,
+    icon: ScrollText,
   },
   {
     title: "Connectors",
