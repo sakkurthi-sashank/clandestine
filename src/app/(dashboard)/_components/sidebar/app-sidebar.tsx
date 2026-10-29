@@ -5,7 +5,7 @@ import * as React from "react";
 import { NavMain } from "./nav-main";
 import { NavSearch } from "./nav-search";
 import { NavUser } from "./nav-user";
-import { SidebarToggle } from "./sidebar-toggle";
+import { SidebarExpandArea, SidebarToggle } from "./sidebar-toggle";
 import { WorkspaceSwitcher } from "./workspace-switcher";
 import {
   Sidebar,
@@ -99,6 +99,7 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
       </SidebarHeader>
       <SidebarContent>
         <NavMain items={withActiveState(topNavItems)} />
+        <SidebarExpandArea />
       </SidebarContent>
       <SidebarFooter>
         <NavMain className="p-0" items={withActiveState(bottomNavItems)} />

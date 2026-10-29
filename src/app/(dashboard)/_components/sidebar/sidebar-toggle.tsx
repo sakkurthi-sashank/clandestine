@@ -35,3 +35,17 @@ export function SidebarToggle() {
     </Tooltip>
   );
 }
+
+export function SidebarExpandArea() {
+  const { toggleSidebar } = useSidebar();
+
+  return (
+    <button
+      type="button"
+      tabIndex={-1}
+      onClick={toggleSidebar}
+      aria-label="Expand sidebar"
+      className="-mt-4 hidden flex-1 cursor-e-resize group-data-[collapsible=icon]:block"
+    />
+  );
+}
