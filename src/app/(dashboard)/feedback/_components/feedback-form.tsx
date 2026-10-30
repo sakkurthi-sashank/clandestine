@@ -12,7 +12,7 @@ import {
   SmileIcon,
   SparklesIcon,
 } from "lucide-react";
-import { Controller, useForm } from "react-hook-form";
+import { Controller, useForm, useWatch } from "react-hook-form";
 
 import { FieldLabelWithCount } from "@/components/field-label-with-count";
 import { Button } from "@/components/ui/button";
@@ -81,10 +81,12 @@ export function FeedbackForm({ onSuccess }: { onSuccess: () => void }) {
   });
   const createFeedback = api.feedback.create.useMutation({ onSuccess });
 
-  const category = CATEGORIES.find(
-    ({ value }) => value === form.watch("category"),
-  );
-  const rating = RATINGS.find(({ value }) => value === form.watch("rating"));
+  const [categoryValue, ratingValue] = useWatch({
+    control: form.control,
+    name: ["category", "rating"],
+  });
+  const category = CATEGORIES.find(({ value }) => value === categoryValue);
+  const rating = RATINGS.find(({ value }) => value === ratingValue);
 
   return (
     <form

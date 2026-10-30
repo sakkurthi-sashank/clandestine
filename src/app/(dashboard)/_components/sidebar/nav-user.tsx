@@ -28,13 +28,8 @@ export const NavUser = () => {
   const { isMobile } = useSidebar();
   const router = useRouter();
   const { resolvedTheme, setTheme } = useTheme();
-  const [mounted, setMounted] = React.useState(false);
 
   const { data: session } = authClient.useSession();
-
-  React.useEffect(() => {
-    setMounted(true);
-  }, []);
 
   const handleSignOut = async () => {
     await authClient.signOut();
@@ -115,18 +110,16 @@ export const NavUser = () => {
                     Theme
                   </Label>
                 </div>
-                {mounted && (
-                  <div className="flex items-center gap-2">
-                    <Sun className="text-muted-foreground size-4" />
-                    <Switch
-                      id="theme-toggle"
-                      checked={resolvedTheme === "dark"}
-                      onCheckedChange={toggleTheme}
-                      aria-label="Toggle theme"
-                    />
-                    <Moon className="text-muted-foreground size-4" />
-                  </div>
-                )}
+                <div className="flex items-center gap-2">
+                  <Sun className="text-muted-foreground size-4" />
+                  <Switch
+                    id="theme-toggle"
+                    checked={resolvedTheme === "dark"}
+                    onCheckedChange={toggleTheme}
+                    aria-label="Toggle theme"
+                  />
+                  <Moon className="text-muted-foreground size-4" />
+                </div>
               </div>
             </DropdownMenuItem>
           </DropdownMenuContent>

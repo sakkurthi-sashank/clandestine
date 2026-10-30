@@ -1,11 +1,13 @@
 import * as React from "react";
 
+function subscribe() {
+  return () => undefined;
+}
+
 export function useModKey() {
-  const [modKey, setModKey] = React.useState("⌘");
-
-  React.useEffect(() => {
-    if (!/Mac|iPhone|iPad/.test(navigator.userAgent)) setModKey("Ctrl ");
-  }, []);
-
-  return modKey;
+  return React.useSyncExternalStore(
+    subscribe,
+    () => (/Mac|iPhone|iPad/.test(navigator.userAgent) ? "⌘" : "Ctrl "),
+    () => "⌘",
+  );
 }

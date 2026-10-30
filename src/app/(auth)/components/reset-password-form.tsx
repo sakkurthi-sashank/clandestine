@@ -22,7 +22,7 @@ import { Controller, useForm } from "react-hook-form";
 import * as z from "zod";
 import Link from "next/link";
 import { authClient } from "@/lib/auth-client";
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { useSearchParams } from "next/navigation";
 
 const formSchema = z
@@ -47,7 +47,6 @@ export function ResetPasswordForm({
 }: React.ComponentProps<"div">) {
   const searchParams = useSearchParams();
   const [isSuccess, setIsSuccess] = useState(false);
-  const [tokenError, setTokenError] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
 
   const form = useForm<z.infer<typeof formSchema>>({
@@ -59,14 +58,8 @@ export function ResetPasswordForm({
     },
   });
 
-  useEffect(() => {
-    const error = searchParams.get("error");
-    const token = searchParams.get("token");
-
-    if (error === "INVALID_TOKEN" || !token) {
-      setTokenError(true);
-    }
-  }, [searchParams]);
+  const tokenError =
+    searchParams.get("error") === "INVALID_TOKEN" || !searchParams.get("token");
 
   const handleResetPassword = async (data: z.infer<typeof formSchema>) => {
     const token = searchParams.get("token");

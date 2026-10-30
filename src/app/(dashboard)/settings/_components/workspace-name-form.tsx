@@ -1,7 +1,7 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Controller, useForm } from "react-hook-form";
+import { Controller, useForm, useWatch } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
 
@@ -44,7 +44,7 @@ export function WorkspaceNameForm({
       }),
   });
 
-  const name = form.watch("name");
+  const name = useWatch({ control: form.control, name: "name" });
 
   return (
     <SettingsSection

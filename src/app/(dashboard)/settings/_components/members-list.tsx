@@ -47,8 +47,7 @@ function initials(name: string) {
 }
 
 type PendingAction =
-  | { type: "remove"; member: WorkspaceMember }
-  | { type: "leave" };
+  { type: "remove"; member: WorkspaceMember } | { type: "leave" };
 
 export function MembersList({
   data,
