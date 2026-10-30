@@ -1,6 +1,6 @@
 # CLAUDE.md
 
-Clandestine: Next.js 15 (App Router) · tRPC v11 · Prisma 7 · Better Auth 1.6 · shadcn/ui on Tailwind v4 · Resend · pnpm.
+Clandestine: Next.js 16 (App Router) · tRPC v11 · Prisma 7 · Better Auth 1.7 · shadcn/ui on Tailwind v4 · Resend · pnpm.
 
 ## Commands
 
