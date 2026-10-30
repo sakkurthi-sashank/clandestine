@@ -2,7 +2,7 @@
 
 import { countTokens } from "gpt-tokenizer/model/gpt-4o";
 import { Check, Copy, MoreHorizontal, Pencil, Trash2 } from "lucide-react";
-import { useState } from "react";
+import { type KeyboardEvent, type MouseEvent, useState } from "react";
 
 import {
   AlertDialog,
@@ -71,6 +71,22 @@ export function PromptCard({
     setDeleteOpen(false);
   }
 
+  function handleOpen(event: MouseEvent<HTMLDivElement>) {
+    const target = event.target as HTMLElement;
+    if (!event.currentTarget.contains(target) || target.closest("button")) {
+      return;
+    }
+    onEdit(prompt);
+  }
+
+  function handleKeyDown(event: KeyboardEvent<HTMLDivElement>) {
+    if (event.target !== event.currentTarget) return;
+    if (event.key === "Enter" || event.key === " ") {
+      event.preventDefault();
+      onEdit(prompt);
+    }
+  }
+
   async function handleCopy() {
     await navigator.clipboard.writeText(prompt.content);
     setCopied(true);
@@ -81,7 +97,12 @@ export function PromptCard({
     <>
       <Card
         size="sm"
-        className="hover:bg-card/80 w-full py-4 data-[size=sm]:gap-1"
+        role="button"
+        tabIndex={0}
+        aria-label={`Edit ${prompt.name}`}
+        onClick={handleOpen}
+        onKeyDown={handleKeyDown}
+        className="hover:bg-accent/50 focus-visible:border-ring focus-visible:ring-ring/50 w-full cursor-pointer py-4 transition-colors duration-150 outline-none focus-visible:ring-3 data-[size=sm]:gap-1"
       >
         <CardHeader className="gap-2 px-4">
           <div className="min-w-0 space-y-1">
@@ -155,7 +176,7 @@ export function PromptCard({
             <HoverCardTrigger asChild>
               <CardDescription
                 data-slot="card-description"
-                className="[display:-webkit-box] cursor-default overflow-hidden border-l pl-3 text-sm leading-6 wrap-break-word whitespace-pre-wrap [-webkit-box-orient:vertical] [-webkit-line-clamp:3]"
+                className="[display:-webkit-box] overflow-hidden border-l pl-3 text-sm leading-6 wrap-break-word whitespace-pre-wrap [-webkit-box-orient:vertical] [-webkit-line-clamp:3]"
               >
                 {prompt.content}
               </CardDescription>
