@@ -102,7 +102,7 @@ export function PromptCard({
         aria-label={`Edit ${prompt.name}`}
         onClick={handleOpen}
         onKeyDown={handleKeyDown}
-        className="hover:bg-accent/50 focus-visible:border-ring focus-visible:ring-ring/50 w-full cursor-pointer py-4 transition-colors duration-150 outline-none focus-visible:ring-3 data-[size=sm]:gap-1"
+        className="hover:border-ring/40 focus-visible:border-ring focus-visible:ring-ring/50 dark:hover:bg-accent/50 w-full cursor-pointer py-4 transition-colors duration-150 outline-none focus-visible:ring-3 data-[size=sm]:gap-1"
       >
         <CardHeader className="gap-2 px-4">
           <div className="min-w-0 space-y-1">
