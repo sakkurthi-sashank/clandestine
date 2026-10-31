@@ -18,12 +18,14 @@ import {
 import { usePathname } from "next/navigation";
 import {
   Cable,
+  CirclePlay,
   HelpCircle,
   LayoutGrid,
   MessageSquare,
   ScrollText,
   Settings,
   Users,
+  Zap,
 } from "lucide-react";
 
 const topNavItems = [
@@ -33,13 +35,23 @@ const topNavItems = [
     icon: LayoutGrid,
   },
   {
+    title: "Triggers",
+    href: "/triggers",
+    icon: Zap,
+  },
+  {
+    title: "Actions",
+    href: "/actions",
+    icon: CirclePlay,
+  },
+  {
     title: "Prompts",
     href: "/prompts",
     icon: ScrollText,
   },
   {
     title: "Connectors",
-    href: "/integrations",
+    href: "/connectors",
     icon: Cable,
   },
 ];
