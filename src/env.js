@@ -8,8 +8,12 @@ export const env = createEnv({
    */
   server: {
     DATABASE_URL: z.url(),
+    BETTER_AUTH_SECRET: z.string().min(32),
     GOOGLE_CLIENT_ID: z.string(),
     GOOGLE_CLIENT_SECRET: z.string(),
+    LINEAR_CLIENT_ID: z.string(),
+    LINEAR_CLIENT_SECRET: z.string(),
+    LINEAR_WEBHOOK_SECRET: z.string().min(1),
     RESEND_API_KEY: z.string(),
     RESEND_FROM_EMAIL: z.email(),
     NODE_ENV: z
@@ -34,8 +38,12 @@ export const env = createEnv({
     RESEND_API_KEY: process.env.RESEND_API_KEY,
     RESEND_FROM_EMAIL: process.env.RESEND_FROM_EMAIL,
     DATABASE_URL: process.env.DATABASE_URL,
+    BETTER_AUTH_SECRET: process.env.BETTER_AUTH_SECRET,
     GOOGLE_CLIENT_ID: process.env.GOOGLE_CLIENT_ID,
     GOOGLE_CLIENT_SECRET: process.env.GOOGLE_CLIENT_SECRET,
+    LINEAR_CLIENT_ID: process.env.LINEAR_CLIENT_ID,
+    LINEAR_CLIENT_SECRET: process.env.LINEAR_CLIENT_SECRET,
+    LINEAR_WEBHOOK_SECRET: process.env.LINEAR_WEBHOOK_SECRET,
     NODE_ENV: process.env.NODE_ENV,
     NEXT_PUBLIC_BASE_URL: process.env.NEXT_PUBLIC_BASE_URL,
     // NEXT_PUBLIC_CLIENTVAR: process.env.NEXT_PUBLIC_CLIENTVAR,

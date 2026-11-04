@@ -10,6 +10,7 @@ import {
   ROLE_DETAILS,
   toWorkspaceRole,
 } from "@/lib/workspace";
+import { revokeWorkspaceConnections } from "@/server/connectors";
 
 const resend = new Resend(env.RESEND_API_KEY);
 
@@ -63,6 +64,11 @@ export const auth = betterAuth({
           subject: `${inviter.user.name} invited you to ${organization.name}`,
           html: `<p>${escapeHtml(inviter.user.name)} (${escapeHtml(inviter.user.email)}) invited you to join <strong>${escapeHtml(organization.name)}</strong> as ${roleLabel === "Admin" ? "an" : "a"} ${roleLabel}.</p><p><a href="${url}">Accept invitation</a></p><p>This invitation expires in ${INVITATION_EXPIRES_IN_DAYS} days. If you weren't expecting it, you can ignore this email.</p>`,
         });
+      },
+      organizationHooks: {
+        beforeDeleteOrganization: async ({ organization }) => {
+          await revokeWorkspaceConnections(organization.id);
+        },
       },
     }),
     nextCookies(),

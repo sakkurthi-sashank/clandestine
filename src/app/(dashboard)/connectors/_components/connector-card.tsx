@@ -1,4 +1,6 @@
-import { Button } from "@/components/ui/button";
+import { TriangleAlertIcon } from "lucide-react";
+
+import { Badge } from "@/components/ui/badge";
 import {
   Card,
   CardAction,
@@ -9,23 +11,51 @@ import {
 } from "@/components/ui/card";
 import type { Connector } from "@/lib/connectors";
 
-export function ConnectorCard({ connector }: { connector: Connector }) {
+import { ConnectorTile } from "./connector-tile";
+import type { ConnectorConnection } from "./types";
+
+function StatusBadge({ status }: { status: ConnectorConnection["status"] }) {
+  if (status === "EXPIRED") {
+    return (
+      <Badge variant="destructive">
+        <TriangleAlertIcon strokeWidth={1.75} />
+        Access expired
+      </Badge>
+    );
+  }
+
+  return (
+    <Badge variant="outline">
+      <span aria-hidden className="bg-primary size-1.5 rounded-full" />
+      Connected
+    </Badge>
+  );
+}
+
+export function ConnectorCard({
+  connector,
+  status,
+  children,
+}: {
+  connector: Connector;
+  status: ConnectorConnection["status"] | null;
+  children: React.ReactNode;
+}) {
   const { name, description, icon: Icon } = connector;
 
   return (
     <Card size="sm" className="w-full">
       <CardHeader>
-        <div className="bg-background flex size-10 items-center justify-center rounded-lg border">
-          <Icon className="size-5" />
-        </div>
-        <CardAction>
-          <Button variant="outline" size="sm" aria-label={`Connect ${name}`}>
-            Connect
-          </Button>
-        </CardAction>
+        <ConnectorTile>
+          <Icon />
+        </ConnectorTile>
+        <CardAction className="flex h-8 items-center">{children}</CardAction>
       </CardHeader>
       <CardContent className="flex flex-col gap-1">
-        <CardTitle>{name}</CardTitle>
+        <div className="flex items-center gap-2">
+          <CardTitle>{name}</CardTitle>
+          {status && <StatusBadge status={status} />}
+        </div>
         <CardDescription className="line-clamp-2 min-h-10 text-[13px] leading-5">
           {description}
         </CardDescription>

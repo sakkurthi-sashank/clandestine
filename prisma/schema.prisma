@@ -22,6 +22,7 @@ model User {
   supportRequests SupportRequest[]
   members         Member[]
   invitations     Invitation[]
+  connections     Connection[]
 
   @@unique([email])
   @@map("user")
@@ -159,6 +160,7 @@ model Organization {
   createdAt   DateTime     @default(now())
   members     Member[]
   invitations Invitation[]
+  connections Connection[]
 
   @@unique([slug])
   @@map("organization")
@@ -193,4 +195,38 @@ model Invitation {
   @@index([organizationId])
   @@index([email])
   @@map("invitation")
+}
+
+enum ConnectionStatus {
+  ACTIVE
+  EXPIRED
+
+  @@map("connection_status")
+}
+
+model Connection {
+  id                   String           @id @default(cuid())
+  workspaceId          String           @map("workspace_id")
+  connector            String
+  status               ConnectionStatus @default(ACTIVE)
+  externalAccountId    String           @map("external_account_id")
+  externalAccountName  String           @map("external_account_name")
+  externalAccountUrl   String?          @map("external_account_url")
+  externalAccountImage String?          @map("external_account_image")
+  externalUserEmail    String?          @map("external_user_email")
+  scopes               String[]
+  accessToken          String           @map("access_token")
+  refreshToken         String?          @map("refresh_token")
+  accessTokenExpiresAt DateTime?        @map("access_token_expires_at")
+  webhookEventAt       DateTime?        @map("webhook_event_at")
+  connectedById        String?          @map("connected_by_id")
+  createdAt            DateTime         @default(now()) @map("created_at")
+  updatedAt            DateTime         @default(now()) @updatedAt @map("updated_at")
+  workspace            Organization     @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  connectedBy          User?            @relation(fields: [connectedById], references: [id], onDelete: SetNull)
+
+  @@unique([workspaceId, connector])
+  @@index([connector, externalAccountId])
+  @@index([connectedById])
+  @@map("connection")
 }

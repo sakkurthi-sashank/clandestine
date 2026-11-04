@@ -1,4 +1,5 @@
 import { createCallerFactory, createTRPCRouter } from "@/server/api/trpc";
+import { connectorsRouter } from "@/server/api/routers/connectors";
 import { feedbackRouter } from "@/server/api/routers/feedback";
 import { healthRouter } from "@/server/api/routers/health";
 import { invitationRouter } from "@/server/api/routers/invitation";
@@ -13,6 +14,7 @@ export const appRouter = createTRPCRouter({
   support: supportRouter,
   workspace: workspaceRouter,
   invitation: invitationRouter,
+  connectors: connectorsRouter,
 });
 
 export type AppRouter = typeof appRouter;
