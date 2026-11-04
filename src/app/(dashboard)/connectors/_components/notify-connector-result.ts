@@ -11,6 +11,7 @@ const MESSAGES: Record<
   string
 > = {
   cancelled: "You cancelled before approving access.",
+  requested: "An organization owner needs to approve the install first.",
   expired: "The request expired. Try connecting again.",
   forbidden: "Only workspace owners and admins can connect apps.",
   failed: "Something went wrong. Try connecting again.",
@@ -24,7 +25,7 @@ export function notifyConnectorResult({
 
   if (status === "connected") {
     toast.success(`${name} connected`);
-  } else if (status === "cancelled") {
+  } else if (status === "cancelled" || status === "requested") {
     toast(`${name} wasn't connected`, { description: MESSAGES[status] });
   } else {
     toast.error(`Couldn't connect ${name}`, { description: MESSAGES[status] });

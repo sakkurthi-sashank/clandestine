@@ -6,18 +6,12 @@ import {
   symmetricEncodeJWT,
   symmetricEncrypt,
 } from "better-auth/crypto";
-import {
-  createAuthorizationURL,
-  refreshAccessToken,
-  validateAuthorizationCode,
-} from "better-auth/oauth2";
 import { type NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 
 import { env } from "@/env";
 import {
   CONNECTOR_CHANNEL,
-  CONNECTORS,
   type ConnectorCallbackStatus,
   type ConnectorId,
   connectorIdSchema,
@@ -25,11 +19,19 @@ import {
 import { toWorkspaceRole } from "@/lib/workspace";
 import { db } from "@/server/db";
 
+import { github } from "./github";
+import { jira } from "./jira";
 import { linear } from "./linear";
+import { sentry } from "./sentry";
+import { slack } from "./slack";
 import type { ConnectorEvent, OAuthConnector } from "./types";
 
 const OAUTH_CONNECTORS: Partial<Record<ConnectorId, OAuthConnector>> = {
   linear,
+  github,
+  slack,
+  jira,
+  sentry,
 };
 
 export const AVAILABLE_CONNECTORS = Object.keys(
@@ -43,6 +45,13 @@ const STATE_MAX_AGE_SECONDS = 10 * 60;
 const REFRESH_BEFORE_EXPIRY_MS = 5 * 60 * 1000;
 
 const invalidGrantSchema = z.object({ error: z.literal("invalid_grant") });
+
+type StoredConnection = {
+  externalAccountId: string;
+  accessToken: string;
+  refreshToken: string | null;
+  accessTokenExpiresAt: Date | null;
+};
 
 type AuthorizationState = {
   state: string;
@@ -110,19 +119,10 @@ export async function startAuthorization(
   const state = generateRandomString(32, "a-z", "A-Z", "0-9");
   const codeVerifier = generateRandomString(64, "a-z", "A-Z", "0-9", "-_");
 
-  const url = await createAuthorizationURL({
-    id: connector.id,
-    options: {
-      clientId: connector.clientId,
-      clientSecret: connector.clientSecret,
-    },
-    authorizationEndpoint: connector.authorizationEndpoint,
-    redirectURI: getRedirectURI(connector.id),
-    scopes: CONNECTORS[connector.id].access.map(({ scope }) => scope),
-    scopeJoiner: connector.scopeJoiner,
-    additionalParams: connector.authorizationParams,
+  const url = await connector.createAuthorizationURL({
     state,
     codeVerifier,
+    redirectURI: getRedirectURI(connector.id),
   });
 
   const payload: AuthorizationState = {
@@ -183,23 +183,21 @@ export async function completeAuthorization(
     workspaceId,
     userId,
   }: AuthorizationState & { code: string },
+  callback: URLSearchParams,
 ) {
-  const tokens = await validateAuthorizationCode({
+  const tokens = await connector.exchangeCode({
     code,
     codeVerifier,
     redirectURI: getRedirectURI(connector.id),
-    options: {
-      clientId: connector.clientId,
-      clientSecret: connector.clientSecret,
-    },
-    tokenEndpoint: connector.tokenEndpoint,
+    callback,
   });
 
   if (!tokens.accessToken) {
     throw new Error(`${connector.id} returned no access token`);
   }
 
-  const account = await connector.getAccount(tokens.accessToken);
+  const account = await connector.getAccount(tokens.accessToken, callback);
+  await connector.subscribe?.(tokens.accessToken, account.id);
 
   const data = {
     externalAccountId: account.id,
@@ -207,7 +205,9 @@ export async function completeAuthorization(
     externalAccountUrl: account.url,
     externalAccountImage: account.image,
     externalUserEmail: account.userEmail,
-    scopes: (tokens.scopes ?? []).flatMap((scope) => scope.split(",")),
+    scopes:
+      account.scopes ??
+      (tokens.scopes ?? []).flatMap((scope) => scope.split(",")),
     accessToken: await encryptToken(tokens.accessToken),
     refreshToken: tokens.refreshToken
       ? await encryptToken(tokens.refreshToken)
@@ -227,31 +227,31 @@ export async function completeAuthorization(
   });
 }
 
-export async function revokeTokens(
-  id: string,
-  tokens: { accessToken: string; refreshToken: string | null },
-) {
+export async function revokeTokens(id: string, connection: StoredConnection) {
   const connector = getOAuthConnector(id);
   if (!connector) return false;
 
-  const [token, hint] = tokens.refreshToken
-    ? [tokens.refreshToken, "refresh_token"]
-    : [tokens.accessToken, "access_token"];
-
   try {
-    const response = await fetch(connector.revocationEndpoint, {
-      method: "POST",
-      headers: { "content-type": "application/x-www-form-urlencoded" },
-      body: new URLSearchParams({
-        token: await decryptToken(token),
-        token_type_hint: hint,
-      }),
-      signal: AbortSignal.timeout(5000),
-    });
-    if (!response.ok) {
-      console.error(`Couldn't revoke ${id} tokens (${response.status})`);
-    }
-    return response.ok;
+    const refreshToken = connection.refreshToken
+      ? await decryptToken(connection.refreshToken)
+      : null;
+    const refreshed =
+      refreshToken && isExpiring(connection.accessTokenExpiresAt)
+        ? await connector.refreshTokens(
+            refreshToken,
+            connection.externalAccountId,
+          )
+        : null;
+
+    return await connector.revokeTokens(
+      {
+        accessToken:
+          refreshed?.accessToken ??
+          (await decryptToken(connection.accessToken)),
+        refreshToken: refreshed?.refreshToken ?? refreshToken,
+      },
+      connection.externalAccountId,
+    );
   } catch (error) {
     console.error(`Couldn't revoke ${id} tokens`, error);
     return false;
@@ -261,12 +261,18 @@ export async function revokeTokens(
 export async function revokeWorkspaceConnections(workspaceId: string) {
   const connections = await db.connection.findMany({
     where: { workspaceId, status: "ACTIVE" },
-    select: { connector: true, accessToken: true, refreshToken: true },
+    select: {
+      connector: true,
+      externalAccountId: true,
+      accessToken: true,
+      refreshToken: true,
+      accessTokenExpiresAt: true,
+    },
   });
 
   await Promise.all(
-    connections.map(({ connector, ...tokens }) =>
-      revokeTokens(connector, tokens),
+    connections.map(({ connector, ...connection }) =>
+      revokeTokens(connector, connection),
     ),
   );
 }
@@ -291,6 +297,7 @@ export async function getAccessToken(workspaceId: string, id: ConnectorId) {
         where,
         select: {
           status: true,
+          externalAccountId: true,
           accessToken: true,
           refreshToken: true,
           accessTokenExpiresAt: true,
@@ -308,17 +315,15 @@ export async function getAccessToken(workspaceId: string, id: ConnectorId) {
         return null;
       }
 
-      const tokens = await refreshAccessToken({
-        refreshToken: await decryptToken(connection.refreshToken),
-        options: {
-          clientId: connector.clientId,
-          clientSecret: connector.clientSecret,
-        },
-        tokenEndpoint: connector.tokenEndpoint,
-      }).catch((error: unknown) => {
-        if (invalidGrantSchema.safeParse(error).success) return null;
-        throw error;
-      });
+      const tokens = await connector
+        .refreshTokens(
+          await decryptToken(connection.refreshToken),
+          connection.externalAccountId,
+        )
+        .catch((error: unknown) => {
+          if (invalidGrantSchema.safeParse(error).success) return null;
+          throw error;
+        });
 
       if (!tokens?.accessToken) {
         await tx.connection.update({ where, data: { status: "EXPIRED" } });
@@ -346,6 +351,8 @@ export async function receiveWebhook(
   connector: OAuthConnector,
   event: ConnectorEvent,
 ) {
+  if (!event.accountId) return;
+
   const where = { connector: connector.id, externalAccountId: event.accountId };
 
   if (event.revoked) {
@@ -357,4 +364,41 @@ export async function receiveWebhook(
     where: { ...where, status: "ACTIVE" },
     data: { webhookEventAt: new Date() },
   });
+}
+
+export async function refreshSubscriptions() {
+  const subscribed = AVAILABLE_CONNECTORS.filter(
+    (id) => OAUTH_CONNECTORS[id]?.subscribe,
+  );
+  const connections = await db.connection.findMany({
+    where: { status: "ACTIVE", connector: { in: subscribed } },
+    select: { workspaceId: true, connector: true, externalAccountId: true },
+  });
+
+  const results = await Promise.all(
+    connections.map(
+      async ({ workspaceId, connector: id, externalAccountId }) => {
+        const connector = getOAuthConnector(id);
+        if (!connector?.subscribe) return true;
+
+        try {
+          const accessToken = await getAccessToken(workspaceId, connector.id);
+          if (accessToken)
+            await connector.subscribe(accessToken, externalAccountId);
+          return true;
+        } catch (error) {
+          console.error(
+            `Couldn't refresh ${id} webhooks for ${workspaceId}`,
+            error,
+          );
+          return false;
+        }
+      },
+    ),
+  );
+
+  return {
+    connections: results.length,
+    failed: results.filter((ok) => !ok).length,
+  };
 }

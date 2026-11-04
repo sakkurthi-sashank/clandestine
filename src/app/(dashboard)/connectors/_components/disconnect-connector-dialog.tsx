@@ -32,7 +32,7 @@ export function DisconnectConnectorDialog({
   onDisconnected: () => void;
 }) {
   const utils = api.useUtils();
-  const { name } = CONNECTORS[id];
+  const { name, accessSettings } = CONNECTORS[id];
 
   const disconnect = api.connectors.disconnect.useMutation({
     onSuccess: async ({ revoked }) => {
@@ -41,7 +41,7 @@ export function DisconnectConnectorDialog({
         toast.success(`${name} disconnected`);
       } else {
         toast.warning(`${name} disconnected`, {
-          description: `We deleted the stored tokens but couldn't confirm ${name} revoked access. You can remove Clandestine in ${name} under Settings → Applications.`,
+          description: `We deleted the stored tokens but couldn't confirm ${name} revoked access. You can remove Clandestine in ${accessSettings}.`,
         });
       }
       await utils.connectors.list.invalidate();

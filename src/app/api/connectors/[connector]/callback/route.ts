@@ -28,6 +28,10 @@ export async function GET(
     );
   }
 
+  if (searchParams.get("setup_action") === "request") {
+    return returnToConnectors(id, "requested");
+  }
+
   const code = searchParams.get("code");
   const state = await readAuthorizationState(request, connector);
   if (!code || !state) return returnToConnectors(id, "expired");
@@ -43,7 +47,7 @@ export async function GET(
   }
 
   try {
-    await completeAuthorization(connector, { ...state, code });
+    await completeAuthorization(connector, { ...state, code }, searchParams);
   } catch (error) {
     console.error(`Couldn't connect ${id}`, error);
     return returnToConnectors(id, "failed");

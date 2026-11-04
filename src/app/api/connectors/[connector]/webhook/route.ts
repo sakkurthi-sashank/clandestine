@@ -15,5 +15,7 @@ export async function POST(
 
   await receiveWebhook(connector, event);
 
-  return new Response(null, { status: 200 });
+  return event.reply
+    ? Response.json(event.reply)
+    : new Response(null, { status: 200 });
 }

@@ -97,7 +97,13 @@ export const connectorsRouter = createTRPCRouter({
       };
       const connection = await ctx.db.connection.findUnique({
         where,
-        select: { status: true, accessToken: true, refreshToken: true },
+        select: {
+          status: true,
+          externalAccountId: true,
+          accessToken: true,
+          refreshToken: true,
+          accessTokenExpiresAt: true,
+        },
       });
 
       if (!connection) {

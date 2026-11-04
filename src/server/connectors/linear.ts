@@ -1,10 +1,12 @@
-import { createHmac, timingSafeEqual } from "node:crypto";
-
+import { createAuthorizationURL } from "better-auth/oauth2";
 import { z } from "zod";
 
 import { env } from "@/env";
+import { CONNECTORS } from "@/lib/connectors";
 
+import { oauth2Tokens } from "./oauth2";
 import type { OAuthConnector } from "./types";
+import { isSigned, parseJson } from "./webhook";
 
 const LINEAR_API = "https://api.linear.app";
 const WEBHOOK_MAX_AGE_MS = 60 * 1000;
@@ -33,36 +35,30 @@ const webhookSchema = z.object({
   webhookTimestamp: z.number(),
 });
 
-function parseJson(body: string): unknown {
-  try {
-    return JSON.parse(body);
-  } catch {
-    return null;
-  }
-}
-
-function isSigned(body: string, signature: string | null) {
-  if (!signature) return false;
-
-  const expected = createHmac("sha256", env.LINEAR_WEBHOOK_SECRET)
-    .update(body)
-    .digest();
-  const received = Buffer.from(signature, "hex");
-
-  return (
-    received.length === expected.length && timingSafeEqual(received, expected)
-  );
-}
-
 export const linear: OAuthConnector = {
   id: "linear",
-  clientId: env.LINEAR_CLIENT_ID,
-  clientSecret: env.LINEAR_CLIENT_SECRET,
-  authorizationEndpoint: "https://linear.app/oauth/authorize",
-  tokenEndpoint: `${LINEAR_API}/oauth/token`,
-  revocationEndpoint: `${LINEAR_API}/oauth/revoke`,
-  scopeJoiner: ",",
-  authorizationParams: { prompt: "consent" },
+  ...oauth2Tokens({
+    clientId: env.LINEAR_CLIENT_ID,
+    clientSecret: env.LINEAR_CLIENT_SECRET,
+    tokenEndpoint: `${LINEAR_API}/oauth/token`,
+    pkce: true,
+  }),
+  createAuthorizationURL({ state, codeVerifier, redirectURI }) {
+    return createAuthorizationURL({
+      id: "linear",
+      options: {
+        clientId: env.LINEAR_CLIENT_ID,
+        clientSecret: env.LINEAR_CLIENT_SECRET,
+      },
+      authorizationEndpoint: "https://linear.app/oauth/authorize",
+      redirectURI,
+      scopes: CONNECTORS.linear.access.map(({ scope }) => scope),
+      scopeJoiner: ",",
+      additionalParams: { prompt: "consent" },
+      state,
+      codeVerifier,
+    });
+  },
   async getAccount(accessToken) {
     const response = await fetch(`${LINEAR_API}/graphql`, {
       method: "POST",
@@ -88,9 +84,27 @@ export const linear: OAuthConnector = {
       userEmail: data.viewer.email,
     };
   },
+  async revokeTokens({ accessToken, refreshToken }) {
+    const [token, hint] = refreshToken
+      ? [refreshToken, "refresh_token"]
+      : [accessToken, "access_token"];
+
+    const response = await fetch(`${LINEAR_API}/oauth/revoke`, {
+      method: "POST",
+      headers: { "content-type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({ token, token_type_hint: hint }),
+      signal: AbortSignal.timeout(5000),
+    });
+
+    if (!response.ok) {
+      throw new Error(`Linear revocation failed (${response.status})`);
+    }
+    return true;
+  },
   async parseWebhook(request) {
     const body = await request.text();
-    if (!isSigned(body, request.headers.get("linear-signature"))) return null;
+    const signature = request.headers.get("linear-signature");
+    if (!isSigned(body, signature, env.LINEAR_WEBHOOK_SECRET)) return null;
 
     const event = webhookSchema.safeParse(parseJson(body));
     if (!event.success) return null;
