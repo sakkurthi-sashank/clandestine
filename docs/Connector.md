@@ -11,7 +11,7 @@ Every connector uses the same two URLs. `<BASE>` is `NEXT_PUBLIC_BASE_URL`, with
 | Callback | `<BASE>/api/connectors/<id>/callback` |
 | Webhook  | `<BASE>/api/connectors/<id>/webhook`  |
 
-`<id>` is `linear`, `github`, `slack`, `jira` or `sentry`.
+`<id>` is `linear`, `github` or `slack`.
 
 - The callback URL you register must match `<BASE>` exactly (scheme, host, port, path). Otherwise the provider rejects the redirect.
 - Webhooks need a public HTTPS URL. Slack also needs HTTPS for the callback. For local work, run a tunnel (`cloudflared tunnel --url http://localhost:3000`), set `NEXT_PUBLIC_BASE_URL` to the tunnel URL, and open the app through that URL too. If you don't, the callback can't read the sign-in and state cookies and shows "expired".
@@ -23,19 +23,22 @@ Every connector uses the same two URLs. `<BASE>` is `NEXT_PUBLIC_BASE_URL`, with
 
 **Create:** [linear.app/settings/api/applications/new](https://linear.app/settings/api/applications/new) (Settings → API → OAuth applications).
 
-| Field         | Value                                   |
-| ------------- | --------------------------------------- |
-| Callback URLs | `<BASE>/api/connectors/linear/callback` |
-| Webhooks      | On                                      |
-| Webhook URL   | `<BASE>/api/connectors/linear/webhook`  |
+| Field            | Value                                                      |
+| ---------------- | ---------------------------------------------------------- |
+| Application name | `Clandestine`. This is the name people assign and mention. |
+| Callback URLs    | `<BASE>/api/connectors/linear/callback`                    |
+| Webhooks         | On                                                         |
+| Webhook URL      | `<BASE>/api/connectors/linear/webhook`                     |
 
-**Webhook events to tick:**
+The app installs as its own user in the Linear workspace (`actor=app`), so only a Linear workspace admin can connect it. People then assign issues to it or @mention it, and Linear opens an agent session that the app receives on the webhook. It acknowledges the session, and when an issue is assigned to it, it moves the issue to the team's first "started" status.
 
-- [x] Issues
-- [x] Comments
-- [x] Projects
-- [x] Cycles
+**Webhook events to tick:** only the ones about the app's own user, so nothing arrives until someone involves it.
+
+- [x] Agent session events. **Required**. Sent when someone assigns or mentions the app.
+- [x] Inbox notifications. Sent for anything else that involves the app user, such as new comments on its issues, status changes, reactions or being unassigned.
+- [x] Permission changes. Sent when the app gains or loses access to a team.
 - [x] OAuth app revoked (tick it if it's listed). This is how the app finds out it was disconnected from Linear.
+- [ ] Issues, Comments, Projects, Cycles and the other data change events. Leave them unticked. They fire for every change in every team the app can see.
 
 **Env:**
 
@@ -45,11 +48,13 @@ Every connector uses the same two URLs. `<BASE>` is `NEXT_PUBLIC_BASE_URL`, with
 | `LINEAR_CLIENT_SECRET`  | App page → Client secret             |
 | `LINEAR_WEBHOOK_SECRET` | App page → Webhooks → Signing secret |
 
-You don't need to configure scopes. The app asks for `read` and `write`.
+You don't need to configure scopes. The app asks for `read`, `write`, `app:assignable` and `app:mentionable`.
 
 ## GitHub
 
-This is a **GitHub App**, not an OAuth App.
+This is a **GitHub App**, not an OAuth App. It works as its own bot user, `<slug>[bot]`, so its comments, commits and pull requests show up under the app rather than the person who installed it.
+
+People trigger it by mentioning `@<slug>` in an issue or pull request (the description when it's opened, a comment, or an inline review comment), for example `@<slug> review this`. GitHub doesn't let third-party apps be requested as reviewers or assigned issues, so a mention is the only trigger. GitHub sends every comment in the installed repositories, and the app ignores the ones that don't mention it. When one does, it reacts with 👀 straight away.
 
 **Create:** [github.com/settings/apps/new](https://github.com/settings/apps/new). For an organisation, use `github.com/organizations/<org>/settings/apps/new`.
 
@@ -72,38 +77,41 @@ This is a **GitHub App**, not an OAuth App.
 
 | Permission    | Access                        |
 | ------------- | ----------------------------- |
-| Contents      | Read-only                     |
-| Issues        | Read-only                     |
-| Pull requests | Read-only                     |
+| Contents      | Read and write                |
+| Issues        | Read and write                |
+| Pull requests | Read and write                |
 | Metadata      | Read-only (set automatically) |
 
-Leave everything else at "No access".
+Leave everything else at "No access". Without Workflows, the app can't change files in `.github/workflows`.
+
+If you change permissions on an app that's already installed, each account that installed it has to accept the new permissions before they apply.
 
 **Events to tick:**
 
 - [x] Issues
 - [x] Issue comment
 - [x] Pull request
-- [x] Pull request review
 - [x] Pull request review comment
-- [x] Push
 
 GitHub always sends `installation` events, so there's nothing to tick for them. The app uses them to spot an uninstall or suspension.
 
 **Env:**
 
-| Variable                | Where                                                 |
-| ----------------------- | ----------------------------------------------------- |
-| `GITHUB_APP_SLUG`       | The `<slug>` in `github.com/apps/<slug>`              |
-| `GITHUB_CLIENT_ID`      | App settings → General → Client ID                    |
-| `GITHUB_CLIENT_SECRET`  | App settings → General → Generate a new client secret |
-| `GITHUB_WEBHOOK_SECRET` | The secret you generated above                        |
+| Variable                | Where                                                                                                                                |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| `GITHUB_APP_SLUG`       | The `<slug>` in `github.com/apps/<slug>`                                                                                             |
+| `GITHUB_CLIENT_ID`      | App settings → General → Client ID                                                                                                   |
+| `GITHUB_CLIENT_SECRET`  | App settings → General → Generate a new client secret                                                                                |
+| `GITHUB_WEBHOOK_SECRET` | The secret you generated above                                                                                                       |
+| `GITHUB_PRIVATE_KEY`    | App settings → General → Private keys → Generate a private key. Paste the whole `.pem` in double quotes; `\n` line breaks also work. |
 
-You don't need a private key.
+The private key is how the app gets its own installation tokens. They last an hour, and the app renews them as needed.
 
 ## Slack
 
 **Create:** [api.slack.com/apps](https://api.slack.com/apps) → Create New App → From scratch.
+
+Installing the app adds its bot user to the Slack workspace. Its display name (App Home → App Display Name) is the name people @mention. When someone mentions it in a channel it's been added to, Slack sends an `app_mention` event to the webhook. The app reacts with 👀 straight away. Slack redelivers an event if it doesn't get a reply within 3 seconds, and the app doesn't react to those redeliveries.
 
 **OAuth & Permissions:**
 
@@ -113,6 +121,7 @@ You don't need a private key.
   - [x] `channels:read`
   - [x] `app_mentions:read`
   - [x] `chat:write`
+  - [x] `reactions:write`
 
 **Event Subscriptions:**
 
@@ -133,96 +142,10 @@ You don't need a private key.
 | `SLACK_CLIENT_SECRET`  | Client Secret  |
 | `SLACK_SIGNING_SECRET` | Signing Secret |
 
-## Jira
-
-**Create:** [developer.atlassian.com/console/myapps](https://developer.atlassian.com/console/myapps) → Create → OAuth 2.0 integration.
-
-**Permissions:**
-
-- Jira API → Add → Configure → Edit Scopes → Classic scopes:
-  - [x] `read:jira-work`
-  - [x] `write:jira-work`
-  - [x] `manage:jira-webhook`
-- User identity API → Add:
-  - [x] `read:me`
-
-**Authorization:** OAuth 2.0 (3LO) → Configure → Callback URL `<BASE>/api/connectors/jira/callback`.
-
-**Distribution:** Edit → Sharing. Without it, only you can connect. Atlassian asks for a vendor name, a privacy policy URL and a personal data declaration.
-
-**Webhooks:** you don't set any up in the console. When someone connects, the app registers webhooks for every project at `<BASE>/api/connectors/jira/webhook?cloudId=…`, so `<BASE>` has to be public HTTPS. The events it registers are:
-
-- `jira:issue_created`, `jira:issue_updated`, `jira:issue_deleted`
-- `comment_created`, `comment_updated`, `comment_deleted`
-
-Jira signs each delivery with the client secret. The webhooks expire after 30 days, and the [cron](#cron) renews them.
-
-**Env** (Settings → Authentication details):
-
-| Variable             | Where     |
-| -------------------- | --------- |
-| `JIRA_CLIENT_ID`     | Client ID |
-| `JIRA_CLIENT_SECRET` | Secret    |
-
-## Sentry
-
-**Create:** Sentry → Settings → Developer Settings → Custom Integrations → Create New Integration → **Public Integration**.
-
-| Field               | Value                                            |
-| ------------------- | ------------------------------------------------ |
-| Name                | Anything. It sets the slug.                      |
-| Author              | Your name or company                             |
-| Webhook URL         | `<BASE>/api/connectors/sentry/webhook`           |
-| Redirect URL        | `<BASE>/api/connectors/sentry/callback`          |
-| Verify Installation | ☐ Off. The app doesn't call the verify endpoint. |
-| Alert Rule Action   | ☐ Off                                            |
-
-**Permissions:**
-
-| Resource      | Access       |
-| ------------- | ------------ |
-| Project       | Read         |
-| Issue & Event | Read & Write |
-| Organization  | Read         |
-
-Leave the rest at "No Access".
-
-**Webhooks to tick:**
-
-- [x] `issue`
-- [x] `comment`
-
-Sentry always sends `installation.created` and `installation.deleted`. The app treats `deleted` as a disconnect.
-
-**Publish:** until the integration is published, only the organisation that owns it can install it. Publishing requires Sentry to review it.
-
-**Env** (the integration's page after you save it):
-
-| Variable               | Where                                                             |
-| ---------------------- | ----------------------------------------------------------------- |
-| `SENTRY_APP_SLUG`      | The `<slug>` in `…/developer-settings/<slug>/`                    |
-| `SENTRY_CLIENT_ID`     | Credentials → Client ID                                           |
-| `SENTRY_CLIENT_SECRET` | Credentials → Client Secret. It also verifies webhook signatures. |
-
-## Cron
-
-`GET <BASE>/api/cron/connectors` renews Jira's webhooks before they expire. Run it once a day.
-
-- `CRON_SECRET`: at least 32 characters. Generate it with `openssl rand -hex 32`.
-- The request has to send `Authorization: Bearer <CRON_SECRET>`, or it gets a 401.
-- Vercel Cron sends that header for you when `CRON_SECRET` is set. With any other scheduler, run:
-
-```sh
-curl -H "Authorization: Bearer $CRON_SECRET" <BASE>/api/cron/connectors
-```
-
 ## Checklist
 
 - [ ] `NEXT_PUBLIC_BASE_URL` matches the host in every callback and webhook URL
-- [ ] Linear: callback, webhook URL, events ticked, 3 env vars
-- [ ] GitHub: "Request user authorization during installation" on, webhook secret set, permissions, events, 4 env vars
-- [ ] Slack: HTTPS redirect URL, 4 bot scopes, Request URL verified, 3 bot events, public distribution, 3 env vars
-- [ ] Jira: 3 Jira scopes and `read:me`, callback URL, sharing on, 2 env vars
-- [ ] Sentry: public integration, Verify Installation off, permissions, `issue` and `comment` webhooks, 3 env vars
-- [ ] `CRON_SECRET` set and the cron scheduled daily
+- [ ] Linear: callback, webhook URL, only the 4 app events ticked (no data change events), 3 env vars
+- [ ] GitHub: "Request user authorization during installation" on, webhook secret set, read and write permissions, 4 events, private key generated, 5 env vars
+- [ ] Slack: HTTPS redirect URL, 5 bot scopes, Request URL verified, 3 bot events, public distribution, 3 env vars
 - [ ] Dev server restarted

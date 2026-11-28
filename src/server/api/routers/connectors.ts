@@ -50,7 +50,6 @@ export const connectorsRouter = createTRPCRouter({
         externalAccountName: true,
         externalAccountUrl: true,
         externalAccountImage: true,
-        externalUserEmail: true,
         scopes: true,
         webhookEventAt: true,
         createdAt: true,
@@ -69,7 +68,6 @@ export const connectorsRouter = createTRPCRouter({
           name: connection.externalAccountName,
           url: connection.externalAccountUrl,
           image: connection.externalAccountImage,
-          userEmail: connection.externalUserEmail,
         },
         scopes: connection.scopes,
         lastEventAt: connection.webhookEventAt,
@@ -99,6 +97,7 @@ export const connectorsRouter = createTRPCRouter({
         where,
         select: {
           status: true,
+          workspaceId: true,
           externalAccountId: true,
           accessToken: true,
           refreshToken: true,

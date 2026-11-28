@@ -6,7 +6,7 @@ import {
   symmetricEncodeJWT,
   symmetricEncrypt,
 } from "better-auth/crypto";
-import { type NextRequest, NextResponse } from "next/server";
+import { after, type NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 
 import { env } from "@/env";
@@ -20,9 +20,7 @@ import { toWorkspaceRole } from "@/lib/workspace";
 import { db } from "@/server/db";
 
 import { github } from "./github";
-import { jira } from "./jira";
 import { linear } from "./linear";
-import { sentry } from "./sentry";
 import { slack } from "./slack";
 import type { ConnectorEvent, OAuthConnector } from "./types";
 
@@ -30,8 +28,6 @@ const OAUTH_CONNECTORS: Partial<Record<ConnectorId, OAuthConnector>> = {
   linear,
   github,
   slack,
-  jira,
-  sentry,
 };
 
 export const AVAILABLE_CONNECTORS = Object.keys(
@@ -47,6 +43,7 @@ const REFRESH_BEFORE_EXPIRY_MS = 5 * 60 * 1000;
 const invalidGrantSchema = z.object({ error: z.literal("invalid_grant") });
 
 type StoredConnection = {
+  workspaceId: string;
   externalAccountId: string;
   accessToken: string;
   refreshToken: string | null;
@@ -197,14 +194,12 @@ export async function completeAuthorization(
   }
 
   const account = await connector.getAccount(tokens.accessToken, callback);
-  await connector.subscribe?.(tokens.accessToken, account.id);
 
   const data = {
     externalAccountId: account.id,
     externalAccountName: account.name,
     externalAccountUrl: account.url,
     externalAccountImage: account.image,
-    externalUserEmail: account.userEmail,
     scopes:
       account.scopes ??
       (tokens.scopes ?? []).flatMap((scope) => scope.split(",")),
@@ -232,6 +227,16 @@ export async function revokeTokens(id: string, connection: StoredConnection) {
   if (!connector) return false;
 
   try {
+    const shared = await db.connection.count({
+      where: {
+        connector: connector.id,
+        externalAccountId: connection.externalAccountId,
+        workspaceId: { not: connection.workspaceId },
+        status: "ACTIVE",
+      },
+    });
+    if (shared > 0) return false;
+
     const refreshToken = connection.refreshToken
       ? await decryptToken(connection.refreshToken)
       : null;
@@ -263,6 +268,7 @@ export async function revokeWorkspaceConnections(workspaceId: string) {
     where: { workspaceId, status: "ACTIVE" },
     select: {
       connector: true,
+      workspaceId: true,
       externalAccountId: true,
       accessToken: true,
       refreshToken: true,
@@ -310,14 +316,11 @@ export async function getAccessToken(workspaceId: string, id: ConnectorId) {
         return decryptToken(connection.accessToken);
       }
 
-      if (!connection.refreshToken) {
-        await tx.connection.update({ where, data: { status: "EXPIRED" } });
-        return null;
-      }
-
       const tokens = await connector
         .refreshTokens(
-          await decryptToken(connection.refreshToken),
+          connection.refreshToken
+            ? await decryptToken(connection.refreshToken)
+            : null,
           connection.externalAccountId,
         )
         .catch((error: unknown) => {
@@ -347,58 +350,38 @@ export async function getAccessToken(workspaceId: string, id: ConnectorId) {
   );
 }
 
-export async function receiveWebhook(
+export function receiveWebhook(
   connector: OAuthConnector,
-  event: ConnectorEvent,
+  { accountId, type, revoked, respond }: ConnectorEvent,
 ) {
-  if (!event.accountId) return;
+  if (!accountId) return;
 
-  const where = { connector: connector.id, externalAccountId: event.accountId };
+  const where = { connector: connector.id, externalAccountId: accountId };
 
-  if (event.revoked) {
-    await db.connection.updateMany({ where, data: { status: "EXPIRED" } });
-    return;
-  }
+  after(async () => {
+    try {
+      if (revoked) {
+        await db.connection.updateMany({ where, data: { status: "EXPIRED" } });
+        return;
+      }
 
-  await db.connection.updateMany({
-    where: { ...where, status: "ACTIVE" },
-    data: { webhookEventAt: new Date() },
+      await db.connection.updateMany({
+        where: { ...where, status: "ACTIVE" },
+        data: { webhookEventAt: new Date() },
+      });
+      if (!respond) return;
+
+      const connection = await db.connection.findFirst({
+        where: { ...where, status: "ACTIVE" },
+        orderBy: { updatedAt: "desc" },
+        select: { workspaceId: true },
+      });
+      const accessToken =
+        connection &&
+        (await getAccessToken(connection.workspaceId, connector.id));
+      if (accessToken) await respond(accessToken);
+    } catch (error) {
+      console.error(`Couldn't handle ${connector.id} ${type} webhook`, error);
+    }
   });
-}
-
-export async function refreshSubscriptions() {
-  const subscribed = AVAILABLE_CONNECTORS.filter(
-    (id) => OAUTH_CONNECTORS[id]?.subscribe,
-  );
-  const connections = await db.connection.findMany({
-    where: { status: "ACTIVE", connector: { in: subscribed } },
-    select: { workspaceId: true, connector: true, externalAccountId: true },
-  });
-
-  const results = await Promise.all(
-    connections.map(
-      async ({ workspaceId, connector: id, externalAccountId }) => {
-        const connector = getOAuthConnector(id);
-        if (!connector?.subscribe) return true;
-
-        try {
-          const accessToken = await getAccessToken(workspaceId, connector.id);
-          if (accessToken)
-            await connector.subscribe(accessToken, externalAccountId);
-          return true;
-        } catch (error) {
-          console.error(
-            `Couldn't refresh ${id} webhooks for ${workspaceId}`,
-            error,
-          );
-          return false;
-        }
-      },
-    ),
-  );
-
-  return {
-    connections: results.length,
-    failed: results.filter((ok) => !ok).length,
-  };
 }

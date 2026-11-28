@@ -13,7 +13,7 @@ export async function POST(
   const event = await connector.parseWebhook(request);
   if (!event) return new Response(null, { status: 401 });
 
-  await receiveWebhook(connector, event);
+  receiveWebhook(connector, event);
 
   return event.reply
     ? Response.json(event.reply)

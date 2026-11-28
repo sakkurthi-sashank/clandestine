@@ -1,66 +1,94 @@
+import { App, Octokit, RequestError } from "octokit";
 import { z } from "zod";
 
 import { env } from "@/env";
 
-import { oauth2Tokens } from "./oauth2";
-import type { OAuthConnector } from "./types";
+import type { ConnectorTokenSet, OAuthConnector } from "./types";
 import { isSigned, parseJson } from "./webhook";
 
-const GITHUB_API = "https://api.github.com";
 const REVOKED_INSTALLATION_ACTIONS = ["deleted", "suspend"];
+const BOT_LOGIN = `${env.GITHUB_APP_SLUG}[bot]`;
+const MENTION = new RegExp(`(^|[^\\w-])@${env.GITHUB_APP_SLUG}(?![\\w-])`, "i");
 
-const API_HEADERS = {
-  accept: "application/vnd.github+json",
-  "user-agent": "Clandestine",
-  "x-github-api-version": "2022-11-28",
-};
+const GitHubClient = Octokit.defaults({
+  request: {
+    fetch: (url: string, init: RequestInit) =>
+      fetch(url, { ...init, signal: AbortSignal.timeout(5000) }),
+  },
+  retry: { enabled: false },
+  throttle: { enabled: false },
+});
 
-const userSchema = z.object({ email: z.string().nullable() });
+const app = new App({
+  appId: env.GITHUB_CLIENT_ID,
+  privateKey: env.GITHUB_PRIVATE_KEY,
+  oauth: {
+    clientId: env.GITHUB_CLIENT_ID,
+    clientSecret: env.GITHUB_CLIENT_SECRET,
+  },
+  Octokit: GitHubClient,
+});
 
-const installationsSchema = z.object({
-  installations: z.array(
-    z.object({
-      id: z.number(),
-      account: z.object({
-        login: z.string(),
-        html_url: z.string(),
-        avatar_url: z.string(),
-      }),
-      permissions: z.record(z.string(), z.string()),
-    }),
-  ),
+const subjectSchema = z.object({
+  url: z.string(),
+  body: z.string().nullable(),
 });
 
 const webhookSchema = z.object({
   action: z.string().optional(),
   installation: z.object({ id: z.number() }).optional(),
+  sender: z.object({ login: z.string() }).optional(),
+  comment: subjectSchema.optional(),
+  issue: subjectSchema.optional(),
+  pull_request: z
+    .object({ issue_url: z.string(), body: z.string().nullable() })
+    .optional(),
 });
 
-async function getJson<T extends z.ZodType>(
-  path: string,
-  accessToken: string,
-  schema: T,
-): Promise<z.infer<T>> {
-  const response = await fetch(`${GITHUB_API}${path}`, {
-    headers: { ...API_HEADERS, authorization: `Bearer ${accessToken}` },
-    signal: AbortSignal.timeout(5000),
+type Webhook = z.infer<typeof webhookSchema>;
+
+function isNotFound(error: unknown) {
+  return error instanceof RequestError && error.status === 404;
+}
+
+function getInstallationId(callback: URLSearchParams) {
+  const installationId = Number(callback.get("installation_id"));
+  if (!installationId) throw new Error("GitHub returned no installation");
+  return installationId;
+}
+
+async function createInstallationToken(
+  installationId: number,
+): Promise<ConnectorTokenSet> {
+  const { data } = await app.octokit.rest.apps.createInstallationAccessToken({
+    installation_id: installationId,
   });
+  return {
+    accessToken: data.token,
+    accessTokenExpiresAt: new Date(data.expires_at),
+  };
+}
 
-  if (!response.ok) {
-    throw new Error(`GitHub ${path} lookup failed (${response.status})`);
+function getSubject(
+  type: string,
+  { action, comment, issue, pull_request }: Webhook,
+) {
+  if (
+    action === "created" &&
+    (type === "issue_comment" || type === "pull_request_review_comment")
+  ) {
+    return comment;
   }
-
-  return schema.parse(await response.json());
+  if (action !== "opened") return undefined;
+  if (type === "issues") return issue;
+  if (type === "pull_request" && pull_request) {
+    return { url: pull_request.issue_url, body: pull_request.body };
+  }
+  return undefined;
 }
 
 export const github: OAuthConnector = {
   id: "github",
-  ...oauth2Tokens({
-    clientId: env.GITHUB_CLIENT_ID,
-    clientSecret: env.GITHUB_CLIENT_SECRET,
-    tokenEndpoint: "https://github.com/login/oauth/access_token",
-    pkce: false,
-  }),
   async createAuthorizationURL({ state }) {
     const url = new URL(
       `https://github.com/apps/${env.GITHUB_APP_SLUG}/installations/new`,
@@ -68,56 +96,53 @@ export const github: OAuthConnector = {
     url.searchParams.set("state", state);
     return url;
   },
-  async getAccount(accessToken, callback) {
-    const installationId = Number(callback.get("installation_id"));
+  async exchangeCode({ code, callback }) {
+    const installationId = getInstallationId(callback);
+    const { authentication } = await app.oauth.createToken({ code });
 
-    const [user, { installations }] = await Promise.all([
-      getJson("/user", accessToken, userSchema),
-      getJson(
-        "/user/installations?per_page=100",
-        accessToken,
-        installationsSchema,
-      ),
-    ]);
+    const user = new GitHubClient({ auth: authentication.token });
+    const installations = await user
+      .paginate(user.rest.apps.listInstallationsForAuthenticatedUser, {
+        per_page: 100,
+      })
+      .finally(() => app.oauth.deleteToken({ token: authentication.token }));
 
-    const installation = installations.find(({ id }) => id === installationId);
-    if (!installation) {
+    if (!installations.some(({ id }) => id === installationId)) {
       throw new Error(`GitHub installation ${installationId} isn't available`);
     }
 
+    return createInstallationToken(installationId);
+  },
+  async refreshTokens(_refreshToken, installationId) {
+    return createInstallationToken(Number(installationId)).catch(
+      (error: unknown) => {
+        if (isNotFound(error)) return {};
+        throw error;
+      },
+    );
+  },
+  async getAccount(_accessToken, callback) {
+    const { data } = await app.octokit.rest.apps.getInstallation({
+      installation_id: getInstallationId(callback),
+    });
+    if (!data.account) throw new Error("GitHub installation has no account");
+
     return {
-      id: String(installation.id),
-      name: installation.account.login,
-      url: installation.account.html_url,
-      image: installation.account.avatar_url,
-      userEmail: user.email,
-      scopes: Object.entries(installation.permissions).map(
+      id: String(data.id),
+      name: "login" in data.account ? data.account.login : data.account.name,
+      url: data.account.html_url,
+      image: data.account.avatar_url,
+      scopes: Object.entries(data.permissions).map(
         ([permission, level]) => `${permission}:${level}`,
       ),
     };
   },
-  async revokeTokens({ accessToken }) {
-    const credentials = Buffer.from(
-      `${env.GITHUB_CLIENT_ID}:${env.GITHUB_CLIENT_SECRET}`,
-    ).toString("base64");
-
-    const response = await fetch(
-      `${GITHUB_API}/applications/${env.GITHUB_CLIENT_ID}/token`,
-      {
-        method: "DELETE",
-        headers: {
-          ...API_HEADERS,
-          authorization: `Basic ${credentials}`,
-          "content-type": "application/json",
-        },
-        body: JSON.stringify({ access_token: accessToken }),
-        signal: AbortSignal.timeout(5000),
-      },
-    );
-
-    if (!response.ok) {
-      throw new Error(`GitHub revocation failed (${response.status})`);
-    }
+  async revokeTokens(_tokens, installationId) {
+    await app.octokit.rest.apps
+      .deleteInstallation({ installation_id: Number(installationId) })
+      .catch((error: unknown) => {
+        if (!isNotFound(error)) throw error;
+      });
     return true;
   },
   async parseWebhook(request) {
@@ -131,15 +156,25 @@ export const github: OAuthConnector = {
     const event = webhookSchema.safeParse(parseJson(body));
     if (!type || !event.success) return null;
 
-    const { action = "", installation } = event.data;
+    const { action = "", installation, sender } = event.data;
+    const subject =
+      sender?.login === BOT_LOGIN ? undefined : getSubject(type, event.data);
 
     return {
       accountId: installation ? String(installation.id) : null,
       type,
-      action,
       revoked:
         type === "installation" &&
         REVOKED_INSTALLATION_ACTIONS.includes(action),
+      respond:
+        subject?.body && MENTION.test(subject.body)
+          ? async (accessToken) => {
+              await new GitHubClient({ auth: accessToken }).request(
+                `POST ${subject.url}/reactions`,
+                { content: "eyes" },
+              );
+            }
+          : undefined,
     };
   },
 };

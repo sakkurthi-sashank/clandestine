@@ -1,33 +1,24 @@
 import {
   AtSignIcon,
-  BellIcon,
-  BugIcon,
   CircleDotIcon,
   EyeIcon,
   FolderGitIcon,
-  FolderIcon,
   GitPullRequestIcon,
   HashIcon,
   type LucideIcon,
   SendIcon,
+  SmilePlusIcon,
   SquarePenIcon,
+  UserRoundCheckIcon,
 } from "lucide-react";
 import type { ComponentType, SVGProps } from "react";
 import { z } from "zod";
 
 import { GitHubIcon } from "@/components/ui/icons/github";
-import { JiraIcon } from "@/components/ui/icons/jira";
 import { LinearIcon } from "@/components/ui/icons/linear";
-import { SentryIcon } from "@/components/ui/icons/sentry";
 import { SlackIcon } from "@/components/ui/icons/slack";
 
-export const CONNECTOR_IDS = [
-  "linear",
-  "github",
-  "slack",
-  "jira",
-  "sentry",
-] as const;
+export const CONNECTOR_IDS = ["linear", "github", "slack"] as const;
 
 export type ConnectorId = (typeof CONNECTOR_IDS)[number];
 
@@ -47,7 +38,7 @@ export const CONNECTORS: Record<ConnectorId, Connector> = {
   linear: {
     name: "Linear",
     description:
-      "Sync issues, projects and cycles as they change, and edit them from your workspace.",
+      "Assign or mention Clandestine on issues, and it moves them through your workflow as it works.",
     category: "Issue tracking",
     website: "https://linear.app",
     accessSettings: "Linear under Settings → Applications",
@@ -63,30 +54,40 @@ export const CONNECTORS: Record<ConnectorId, Connector> = {
         label: "Create and edit issues, projects and cycles",
         icon: SquarePenIcon,
       },
+      {
+        scope: "app:assignable",
+        label: "Be assigned issues",
+        icon: UserRoundCheckIcon,
+      },
+      {
+        scope: "app:mentionable",
+        label: "Be mentioned in issues and comments",
+        icon: AtSignIcon,
+      },
     ],
   },
   github: {
     name: "GitHub",
     description:
-      "Link repositories, pull requests and issues to give your team full code context.",
+      "Mention Clandestine on issues and pull requests to get reviews, fixes and new pull requests.",
     category: "Source control",
     website: "https://github.com",
     accessSettings: "GitHub under Settings → Applications",
     icon: GitHubIcon,
     access: [
       {
-        scope: "contents:read",
-        label: "Read code, branches and commits",
+        scope: "contents:write",
+        label: "Read code and push branches and commits",
         icon: FolderGitIcon,
       },
       {
-        scope: "pull_requests:read",
-        label: "Read pull requests and reviews",
+        scope: "pull_requests:write",
+        label: "Open, review and comment on pull requests",
         icon: GitPullRequestIcon,
       },
       {
-        scope: "issues:read",
-        label: "Read issues and comments",
+        scope: "issues:write",
+        label: "Read and comment on issues",
         icon: CircleDotIcon,
       },
     ],
@@ -94,7 +95,7 @@ export const CONNECTORS: Record<ConnectorId, Connector> = {
   slack: {
     name: "Slack",
     description:
-      "Post updates to channels and get notified when something needs your attention.",
+      "Mention Clandestine in any channel it's in to hand it a request, right from the conversation.",
     category: "Messaging",
     website: "https://slack.com",
     accessSettings: "Slack under Tools & settings → Manage apps",
@@ -120,62 +121,10 @@ export const CONNECTORS: Record<ConnectorId, Connector> = {
         label: "Post messages in channels it's added to",
         icon: SendIcon,
       },
-    ],
-  },
-  jira: {
-    name: "Jira",
-    description:
-      "Sync issues, epics and sprints from your Jira projects and create tickets from your workspace.",
-    category: "Issue tracking",
-    website: "https://www.atlassian.com/software/jira",
-    accessSettings: "your Atlassian account under Connected apps",
-    icon: JiraIcon,
-    access: [
       {
-        scope: "read:jira-work",
-        label: "Read projects, issues and comments",
-        icon: EyeIcon,
-      },
-      {
-        scope: "write:jira-work",
-        label: "Create and edit issues and comments",
-        icon: SquarePenIcon,
-      },
-      {
-        scope: "manage:jira-webhook",
-        label: "Get notified when issues and comments change",
-        icon: BellIcon,
-      },
-    ],
-  },
-  sentry: {
-    name: "Sentry",
-    description:
-      "Get notified when issues are created or regress, and resolve them from your workspace.",
-    category: "Error monitoring",
-    website: "https://sentry.io",
-    accessSettings: "Sentry under Settings → Integrations",
-    icon: SentryIcon,
-    access: [
-      {
-        scope: "org:read",
-        label: "View the organization name and icon",
-        icon: EyeIcon,
-      },
-      {
-        scope: "project:read",
-        label: "View projects",
-        icon: FolderIcon,
-      },
-      {
-        scope: "event:read",
-        label: "Read issues, events and comments",
-        icon: BugIcon,
-      },
-      {
-        scope: "event:write",
-        label: "Resolve, assign and comment on issues",
-        icon: SquarePenIcon,
+        scope: "reactions:write",
+        label: "React to messages that mention Clandestine",
+        icon: SmilePlusIcon,
       },
     ],
   },

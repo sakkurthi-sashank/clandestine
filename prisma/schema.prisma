@@ -213,7 +213,6 @@ model Connection {
   externalAccountName  String           @map("external_account_name")
   externalAccountUrl   String?          @map("external_account_url")
   externalAccountImage String?          @map("external_account_image")
-  externalUserEmail    String?          @map("external_user_email")
   scopes               String[]
   accessToken          String           @map("access_token")
   refreshToken         String?          @map("refresh_token")

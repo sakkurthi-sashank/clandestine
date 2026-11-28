@@ -5,7 +5,6 @@ export type ConnectorAccount = {
   name: string;
   url: string | null;
   image: string | null;
-  userEmail: string | null;
   scopes?: string[];
 };
 
@@ -24,9 +23,9 @@ export type ConnectorTokenSet = {
 export type ConnectorEvent = {
   accountId: string | null;
   type: string;
-  action: string;
   revoked: boolean;
   reply?: Record<string, string>;
+  respond?: (accessToken: string) => Promise<void>;
 };
 
 export type OAuthConnector = {
@@ -43,14 +42,13 @@ export type OAuthConnector = {
     callback: URLSearchParams;
   }) => Promise<ConnectorTokenSet>;
   refreshTokens: (
-    refreshToken: string,
+    refreshToken: string | null,
     accountId: string,
   ) => Promise<ConnectorTokenSet>;
   getAccount: (
     accessToken: string,
     callback: URLSearchParams,
   ) => Promise<ConnectorAccount>;
-  subscribe?: (accessToken: string, accountId: string) => Promise<void>;
   revokeTokens: (
     tokens: ConnectorTokens,
     accountId: string,

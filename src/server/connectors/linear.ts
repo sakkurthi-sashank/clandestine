@@ -1,39 +1,46 @@
+import { LinearClient } from "@linear/sdk";
+import {
+  type AgentSessionEventWebhookPayload,
+  LINEAR_WEBHOOK_SIGNATURE_HEADER,
+  LinearWebhookClient,
+  type LinearWebhookPayload,
+} from "@linear/sdk/webhooks";
 import { createAuthorizationURL } from "better-auth/oauth2";
-import { z } from "zod";
 
 import { env } from "@/env";
 import { CONNECTORS } from "@/lib/connectors";
 
 import { oauth2Tokens } from "./oauth2";
 import type { OAuthConnector } from "./types";
-import { isSigned, parseJson } from "./webhook";
 
 const LINEAR_API = "https://api.linear.app";
-const WEBHOOK_MAX_AGE_MS = 60 * 1000;
+const SETTLED_STATE_TYPES = ["started", "completed", "canceled"];
 
-const ACCOUNT_QUERY = `query {
-  viewer { email }
-  organization { id name urlKey logoUrl }
-}`;
+const webhooks = new LinearWebhookClient(env.LINEAR_WEBHOOK_SECRET);
 
-type AccountResponse = {
-  data?: {
-    viewer: { email: string };
-    organization: {
-      id: string;
-      name: string;
-      urlKey: string;
-      logoUrl: string | null;
-    };
-  };
-};
+async function startSession(
+  accessToken: string,
+  { agentSession, appUserId }: AgentSessionEventWebhookPayload,
+) {
+  const client = new LinearClient({ accessToken });
 
-const webhookSchema = z.object({
-  type: z.string(),
-  action: z.string(),
-  organizationId: z.string(),
-  webhookTimestamp: z.number(),
-});
+  await client.createAgentActivity({
+    agentSessionId: agentSession.id,
+    content: { type: "thought", body: "Picked this up." },
+  });
+
+  if (!agentSession.issueId) return;
+
+  const issue = await client.issue(agentSession.issueId);
+  if (issue.delegateId !== appUserId) return;
+
+  const [state, team] = await Promise.all([issue.state, issue.team]);
+  if (!state || !team || SETTLED_STATE_TYPES.includes(state.type)) return;
+
+  const { nodes } = await team.states({ filter: { type: { eq: "started" } } });
+  const [started] = nodes.sort((a, b) => a.position - b.position);
+  if (started) await client.updateIssue(issue.id, { stateId: started.id });
+}
 
 export const linear: OAuthConnector = {
   id: "linear",
@@ -54,34 +61,19 @@ export const linear: OAuthConnector = {
       redirectURI,
       scopes: CONNECTORS.linear.access.map(({ scope }) => scope),
       scopeJoiner: ",",
-      additionalParams: { prompt: "consent" },
+      additionalParams: { prompt: "consent", actor: "app" },
       state,
       codeVerifier,
     });
   },
   async getAccount(accessToken) {
-    const response = await fetch(`${LINEAR_API}/graphql`, {
-      method: "POST",
-      headers: {
-        "content-type": "application/json",
-        authorization: `Bearer ${accessToken}`,
-      },
-      body: JSON.stringify({ query: ACCOUNT_QUERY }),
-      signal: AbortSignal.timeout(5000),
-    });
-
-    const { data } = (await response.json()) as AccountResponse;
-
-    if (!response.ok || !data) {
-      throw new Error(`Linear account lookup failed (${response.status})`);
-    }
+    const organization = await new LinearClient({ accessToken }).organization;
 
     return {
-      id: data.organization.id,
-      name: data.organization.name,
-      url: `https://linear.app/${data.organization.urlKey}`,
-      image: data.organization.logoUrl,
-      userEmail: data.viewer.email,
+      id: organization.id,
+      name: organization.name,
+      url: `https://linear.app/${organization.urlKey}`,
+      image: organization.logoUrl ?? null,
     };
   },
   async revokeTokens({ accessToken, refreshToken }) {
@@ -102,23 +94,30 @@ export const linear: OAuthConnector = {
     return true;
   },
   async parseWebhook(request) {
-    const body = await request.text();
-    const signature = request.headers.get("linear-signature");
-    if (!isSigned(body, signature, env.LINEAR_WEBHOOK_SECRET)) return null;
+    const signature = request.headers.get(LINEAR_WEBHOOK_SIGNATURE_HEADER);
+    if (!signature) return null;
 
-    const event = webhookSchema.safeParse(parseJson(body));
-    if (!event.success) return null;
-
-    const { type, action, organizationId, webhookTimestamp } = event.data;
-    if (Math.abs(Date.now() - webhookTimestamp) > WEBHOOK_MAX_AGE_MS) {
+    let payload: LinearWebhookPayload;
+    try {
+      payload = webhooks.parseData(
+        Buffer.from(await request.arrayBuffer()),
+        signature,
+      );
+    } catch {
       return null;
     }
+
+    const { type, action, organizationId } = payload;
+    const session =
+      "agentSession" in payload && action === "created" ? payload : null;
 
     return {
       accountId: organizationId,
       type,
-      action,
       revoked: type === "OAuthApp" && action === "revoked",
+      respond: session
+        ? (accessToken) => startSession(accessToken, session)
+        : undefined,
     };
   },
 };

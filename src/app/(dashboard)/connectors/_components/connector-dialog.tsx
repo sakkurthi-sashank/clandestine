@@ -94,14 +94,9 @@ function AccountCard({
             {account.name.trim().charAt(0).toUpperCase()}
           </AvatarFallback>
         </Avatar>
-        <div className="min-w-0 flex-1">
-          <p className="truncate text-sm font-medium">{account.name}</p>
-          {account.userEmail && (
-            <p className="text-muted-foreground truncate text-[13px]">
-              Authorized as {account.userEmail}
-            </p>
-          )}
-        </div>
+        <p className="min-w-0 flex-1 truncate text-sm font-medium">
+          {account.name}
+        </p>
         {account.url && (
           <Tooltip>
             <TooltipTrigger asChild>

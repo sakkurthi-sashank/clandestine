@@ -12,12 +12,11 @@ export function isSigned(
   body: string,
   signature: string | null | undefined,
   secret: string,
-  encoding: "hex" | "base64url" = "hex",
 ) {
   if (!signature) return false;
 
   const expected = createHmac("sha256", secret).update(body).digest();
-  const received = Buffer.from(signature, encoding);
+  const received = Buffer.from(signature, "hex");
 
   return (
     received.length === expected.length && timingSafeEqual(received, expected)

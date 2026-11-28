@@ -27,7 +27,9 @@ export function oauth2Tokens({
         options,
         tokenEndpoint,
       }),
-    refreshTokens: (refreshToken) =>
-      refreshAccessToken({ refreshToken, options, tokenEndpoint }),
+    refreshTokens: async (refreshToken) =>
+      refreshToken
+        ? refreshAccessToken({ refreshToken, options, tokenEndpoint })
+        : {},
   };
 }
