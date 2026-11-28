@@ -6,7 +6,7 @@ import { env } from "@/env";
 import { CONNECTORS } from "@/lib/connectors";
 
 import { oauth2Tokens } from "./oauth2";
-import type { OAuthConnector } from "./types";
+import type { ConnectorActivity, OAuthConnector } from "./types";
 import { isSigned, parseJson } from "./webhook";
 
 const SLACK_API = "https://slack.com/api";
@@ -16,15 +16,37 @@ const webhookSchema = z.object({
   type: z.string(),
   team_id: z.string().optional(),
   challenge: z.string().optional(),
+  authorizations: z.array(z.object({ user_id: z.string() })).optional(),
   event: z
     .object({
       type: z.string(),
       channel: z.string().optional(),
       ts: z.string().optional(),
+      text: z.string().optional(),
       tokens: z.object({ bot: z.array(z.string()).optional() }).optional(),
     })
     .optional(),
 });
+
+const ENTITIES: Record<string, string> = { amp: "&", lt: "<", gt: ">" };
+
+function formatText(text: string, botUserId: string | undefined) {
+  return text
+    .replace(/<([^>]+)>/g, (_, token: string) => {
+      const [target = "", label] = token.split("|");
+      if (target.startsWith("@")) {
+        return target.slice(1) === botUserId
+          ? "@Clandestine"
+          : `@${label ?? "someone"}`;
+      }
+      if (target.startsWith("#")) return `#${label ?? "channel"}`;
+      if (target.startsWith("!")) {
+        return label ?? `@${target.slice(1).split("^")[0]}`;
+      }
+      return label ?? target;
+    })
+    .replace(/&(amp|lt|gt);/g, (_, entity: string) => ENTITIES[entity] ?? "");
+}
 
 function slackClient(accessToken: string) {
   return new WebClient(accessToken, {
@@ -94,7 +116,7 @@ export const slack: OAuthConnector = {
     const payload = webhookSchema.safeParse(parseJson(body));
     if (!payload.success) return null;
 
-    const { type, team_id, challenge, event } = payload.data;
+    const { type, team_id, challenge, authorizations, event } = payload.data;
 
     if (type === "url_verification") {
       return {
@@ -113,12 +135,30 @@ export const slack: OAuthConnector = {
         ? { channel: event.channel, timestamp: event.ts }
         : null;
 
+    const uninstalled = event?.type === "app_uninstalled";
+    const revoked =
+      uninstalled ||
+      (event?.type === "tokens_revoked" && !!event.tokens?.bot?.length);
+
+    const activity: ConnectorActivity | undefined = revoked
+      ? {
+          summary: uninstalled
+            ? "Clandestine was uninstalled"
+            : "Access was revoked",
+        }
+      : mention
+        ? {
+            summary: "Clandestine was mentioned",
+            body: formatText(event?.text ?? "", authorizations?.[0]?.user_id),
+            url: `https://slack.com/app_redirect?${new URLSearchParams({ team: team_id ?? "", channel: mention.channel })}`,
+          }
+        : undefined;
+
     return {
       accountId: team_id ?? null,
       type: event?.type ?? type,
-      revoked:
-        event?.type === "app_uninstalled" ||
-        (event?.type === "tokens_revoked" && !!event.tokens?.bot?.length),
+      revoked,
+      activity,
       respond: mention
         ? async (accessToken) => {
             await slackClient(accessToken).reactions.add({

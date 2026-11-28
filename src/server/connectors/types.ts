@@ -1,4 +1,5 @@
 import type { ConnectorId } from "@/lib/connectors";
+import type { ActivityInput } from "@/server/activity";
 
 export type ConnectorAccount = {
   id: string;
@@ -20,10 +21,16 @@ export type ConnectorTokenSet = {
   scopes?: string[];
 };
 
+export type ConnectorActivity = Pick<
+  ActivityInput,
+  "context" | "summary" | "body" | "actor" | "url"
+> & { title?: string };
+
 export type ConnectorEvent = {
   accountId: string | null;
   type: string;
   revoked: boolean;
+  activity?: ConnectorActivity;
   reply?: Record<string, string>;
   respond?: (accessToken: string) => Promise<void>;
 };

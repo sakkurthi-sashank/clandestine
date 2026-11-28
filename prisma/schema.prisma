@@ -147,6 +147,7 @@ model Organization {
   members     Member[]
   invitations Invitation[]
   connections Connection[]
+  activities  Activity[]
 
   @@unique([slug])
   @@map("organization")
@@ -214,4 +215,46 @@ model Connection {
   @@index([connector, externalAccountId])
   @@index([connectedById])
   @@map("connection")
+}
+
+enum ActivityType {
+  WEBHOOK
+  TRIGGER
+
+  @@map("activity_type")
+}
+
+enum ActivityStatus {
+  RUNNING
+  SUCCEEDED
+  FAILED
+
+  @@map("activity_status")
+}
+
+model Activity {
+  id          String          @id @default(cuid())
+  workspaceId String          @map("workspace_id")
+  parentId    String?         @map("parent_id")
+  type        ActivityType
+  status      ActivityStatus?
+  connector   String?
+  event       String?
+  title       String
+  context     String?
+  summary     String
+  body        String?
+  actorName   String?         @map("actor_name")
+  actorImage  String?         @map("actor_image")
+  url         String?
+  details     Json?
+  createdAt   DateTime        @default(now()) @map("created_at")
+  finishedAt  DateTime?       @map("finished_at")
+  workspace   Organization    @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  parent      Activity?       @relation("ActivityThread", fields: [parentId], references: [id], onDelete: Cascade)
+  followUps   Activity[]      @relation("ActivityThread")
+
+  @@index([workspaceId, parentId, createdAt])
+  @@index([parentId, createdAt])
+  @@map("activity")
 }

@@ -3,7 +3,11 @@ import { z } from "zod";
 
 import { env } from "@/env";
 
-import type { ConnectorTokenSet, OAuthConnector } from "./types";
+import type {
+  ConnectorActivity,
+  ConnectorTokenSet,
+  OAuthConnector,
+} from "./types";
 import { isSigned, parseJson } from "./webhook";
 
 const REVOKED_INSTALLATION_ACTIONS = ["deleted", "suspend"];
@@ -29,20 +33,29 @@ const app = new App({
   Octokit: GitHubClient,
 });
 
-const subjectSchema = z.object({
-  url: z.string(),
+const threadSchema = z.object({
+  number: z.number(),
+  title: z.string(),
+  html_url: z.string(),
   body: z.string().nullable(),
 });
 
 const webhookSchema = z.object({
   action: z.string().optional(),
   installation: z.object({ id: z.number() }).optional(),
-  sender: z.object({ login: z.string() }).optional(),
-  comment: subjectSchema.optional(),
-  issue: subjectSchema.optional(),
-  pull_request: z
-    .object({ issue_url: z.string(), body: z.string().nullable() })
+  sender: z
+    .object({ login: z.string(), avatar_url: z.string().optional() })
     .optional(),
+  repository: z.object({ full_name: z.string() }).optional(),
+  comment: z
+    .object({
+      url: z.string(),
+      html_url: z.string(),
+      body: z.string().nullable(),
+    })
+    .optional(),
+  issue: threadSchema.extend({ url: z.string() }).optional(),
+  pull_request: threadSchema.extend({ issue_url: z.string() }).optional(),
 });
 
 type Webhook = z.infer<typeof webhookSchema>;
@@ -82,9 +95,40 @@ function getSubject(
   if (action !== "opened") return undefined;
   if (type === "issues") return issue;
   if (type === "pull_request" && pull_request) {
-    return { url: pull_request.issue_url, body: pull_request.body };
+    return { ...pull_request, url: pull_request.issue_url };
   }
   return undefined;
+}
+
+type Subject = NonNullable<ReturnType<typeof getSubject>>;
+
+function getActivity(
+  { action, sender, repository, issue, pull_request }: Webhook,
+  revoked: boolean,
+  mention: Subject | undefined,
+): ConnectorActivity | undefined {
+  const actor = sender && {
+    name: sender.login,
+    image: sender.avatar_url ?? null,
+  };
+  const thread = issue ?? pull_request;
+
+  if (revoked) {
+    return {
+      summary: `${action === "deleted" ? "uninstalled" : "suspended"} Clandestine`,
+      actor,
+    };
+  }
+  if (!mention || !thread) return undefined;
+
+  return {
+    title: thread.title,
+    context: repository && `${repository.full_name}#${thread.number}`,
+    summary: "mentioned Clandestine",
+    body: mention.body,
+    actor,
+    url: mention.html_url,
+  };
 }
 
 export const github: OAuthConnector = {
@@ -157,24 +201,26 @@ export const github: OAuthConnector = {
     if (!type || !event.success) return null;
 
     const { action = "", installation, sender } = event.data;
+    const revoked =
+      type === "installation" && REVOKED_INSTALLATION_ACTIONS.includes(action);
     const subject =
       sender?.login === BOT_LOGIN ? undefined : getSubject(type, event.data);
+    const mention =
+      subject?.body && MENTION.test(subject.body) ? subject : undefined;
 
     return {
       accountId: installation ? String(installation.id) : null,
-      type,
-      revoked:
-        type === "installation" &&
-        REVOKED_INSTALLATION_ACTIONS.includes(action),
-      respond:
-        subject?.body && MENTION.test(subject.body)
-          ? async (accessToken) => {
-              await new GitHubClient({ auth: accessToken }).request(
-                `POST ${subject.url}/reactions`,
-                { content: "eyes" },
-              );
-            }
-          : undefined,
+      type: action ? `${type}.${action}` : type,
+      revoked,
+      activity: getActivity(event.data, revoked, mention),
+      respond: mention
+        ? async (accessToken) => {
+            await new GitHubClient({ auth: accessToken }).request(
+              `POST ${mention.url}/reactions`,
+              { content: "eyes" },
+            );
+          }
+        : undefined,
     };
   },
 };

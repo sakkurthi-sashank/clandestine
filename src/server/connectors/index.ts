@@ -17,6 +17,7 @@ import {
   connectorIdSchema,
 } from "@/lib/connectors";
 import { toWorkspaceRole } from "@/lib/workspace";
+import { recordActivity } from "@/server/activity";
 import { db } from "@/server/db";
 
 import { github } from "./github";
@@ -350,38 +351,56 @@ export async function getAccessToken(workspaceId: string, id: ConnectorId) {
   );
 }
 
+async function respondAs(
+  connector: OAuthConnector,
+  workspaceId: string,
+  respond: NonNullable<ConnectorEvent["respond"]>,
+) {
+  const accessToken = await getAccessToken(workspaceId, connector.id);
+  if (accessToken) await respond(accessToken);
+}
+
 export function receiveWebhook(
   connector: OAuthConnector,
-  { accountId, type, revoked, respond }: ConnectorEvent,
+  { accountId, type, revoked, activity, respond }: ConnectorEvent,
 ) {
   if (!accountId) return;
 
-  const where = { connector: connector.id, externalAccountId: accountId };
+  const logError = (error: unknown) =>
+    console.error(`Couldn't handle ${connector.id} ${type} webhook`, error);
 
   after(async () => {
     try {
-      if (revoked) {
-        await db.connection.updateMany({ where, data: { status: "EXPIRED" } });
-        return;
-      }
-
-      await db.connection.updateMany({
-        where: { ...where, status: "ACTIVE" },
-        data: { webhookEventAt: new Date() },
+      const connections = await db.connection.updateManyAndReturn({
+        where: {
+          connector: connector.id,
+          externalAccountId: accountId,
+          status: "ACTIVE",
+        },
+        data: revoked ? { status: "EXPIRED" } : { webhookEventAt: new Date() },
+        select: { workspaceId: true, externalAccountName: true },
       });
-      if (!respond) return;
+      const [connection] = connections;
+      if (!connection) return;
 
-      const connection = await db.connection.findFirst({
-        where: { ...where, status: "ACTIVE" },
-        orderBy: { updatedAt: "desc" },
-        select: { workspaceId: true },
-      });
-      const accessToken =
-        connection &&
-        (await getAccessToken(connection.workspaceId, connector.id));
-      if (accessToken) await respond(accessToken);
+      await Promise.all([
+        activity &&
+          recordActivity(
+            connections.map(({ workspaceId, externalAccountName }) => ({
+              ...activity,
+              workspaceId,
+              type: "WEBHOOK",
+              connector: connector.id,
+              event: type,
+              title: activity.title ?? externalAccountName,
+            })),
+          ).catch(logError),
+        !revoked &&
+          respond &&
+          respondAs(connector, connection.workspaceId, respond).catch(logError),
+      ]);
     } catch (error) {
-      console.error(`Couldn't handle ${connector.id} ${type} webhook`, error);
+      logError(error);
     }
   });
 }

@@ -17,6 +17,7 @@ import {
 } from "@/components/ui/sidebar";
 import { usePathname } from "next/navigation";
 import {
+  Activity,
   Cable,
   HelpCircle,
   LayoutGrid,
@@ -30,6 +31,11 @@ const topNavItems = [
     title: "Dashboard",
     href: "/",
     icon: LayoutGrid,
+  },
+  {
+    title: "Activity",
+    href: "/activity",
+    icon: Activity,
   },
   {
     title: "Connectors",
