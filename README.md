@@ -104,7 +104,7 @@ Claude and ChatGPT consumer subscription sign-in isn't offered, because both ven
 **1. Install**
 
 ```bash
-git clone https://github.com/sakkurthi-sashank/r3.git clandestine
+git clone https://github.com/sakkurthi-sashank/clandestine.git
 cd clandestine
 corepack enable
 pnpm install
