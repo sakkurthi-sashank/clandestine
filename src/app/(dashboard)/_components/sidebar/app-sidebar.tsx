@@ -19,6 +19,7 @@ import { usePathname } from "next/navigation";
 import {
   Activity,
   Cable,
+  Cpu,
   HelpCircle,
   LayoutGrid,
   MessageSquare,
@@ -41,6 +42,11 @@ const topNavItems = [
     title: "Connectors",
     href: "/connectors",
     icon: Cable,
+  },
+  {
+    title: "Providers",
+    href: "/providers",
+    icon: Cpu,
   },
 ];
 

@@ -42,6 +42,10 @@ export function canManageConnectors(role: WorkspaceRole) {
   return role === "owner" || role === "admin";
 }
 
+export function canManageProviders(role: WorkspaceRole) {
+  return role === "owner" || role === "admin";
+}
+
 export function canDeleteWorkspace(role: WorkspaceRole) {
   return role === "owner";
 }

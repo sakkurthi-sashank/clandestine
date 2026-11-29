@@ -8,11 +8,11 @@ import {
   LockIcon,
   ShieldIcon,
   TriangleAlertIcon,
-  type LucideIcon,
 } from "lucide-react";
 import { useEffect, useState } from "react";
 
 import { BrandMark } from "@/components/brand-logo";
+import { Note } from "@/components/note";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import {
@@ -164,28 +164,6 @@ function AccessList({
         ))}
       </ul>
     </section>
-  );
-}
-
-function Note({
-  icon: Icon,
-  className,
-  children,
-}: {
-  icon: LucideIcon;
-  className?: string;
-  children: string;
-}) {
-  return (
-    <p
-      className={cn(
-        "text-muted-foreground flex gap-2 text-xs leading-5",
-        className,
-      )}
-    >
-      <Icon className="mt-0.5 size-3.5 shrink-0" strokeWidth={1.75} />
-      {children}
-    </p>
   );
 }
 

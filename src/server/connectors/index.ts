@@ -2,9 +2,7 @@ import {
   constantTimeEqual,
   generateRandomString,
   symmetricDecodeJWT,
-  symmetricDecrypt,
   symmetricEncodeJWT,
-  symmetricEncrypt,
 } from "better-auth/crypto";
 import { after, type NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
@@ -18,6 +16,7 @@ import {
 } from "@/lib/connectors";
 import { toWorkspaceRole } from "@/lib/workspace";
 import { recordActivity } from "@/server/activity";
+import { decryptSecret, encryptSecret } from "@/server/crypto";
 import { db } from "@/server/db";
 
 import { github } from "./github";
@@ -70,14 +69,6 @@ export async function getWorkspaceRole(workspaceId: string, userId: string) {
     select: { role: true },
   });
   return member ? toWorkspaceRole(member.role) : null;
-}
-
-function encryptToken(data: string) {
-  return symmetricEncrypt({ key: env.BETTER_AUTH_SECRET, data });
-}
-
-function decryptToken(data: string) {
-  return symmetricDecrypt({ key: env.BETTER_AUTH_SECRET, data });
 }
 
 function getRedirectURI(id: ConnectorId) {
@@ -204,9 +195,9 @@ export async function completeAuthorization(
     scopes:
       account.scopes ??
       (tokens.scopes ?? []).flatMap((scope) => scope.split(",")),
-    accessToken: await encryptToken(tokens.accessToken),
+    accessToken: await encryptSecret(tokens.accessToken),
     refreshToken: tokens.refreshToken
-      ? await encryptToken(tokens.refreshToken)
+      ? await encryptSecret(tokens.refreshToken)
       : null,
     accessTokenExpiresAt: tokens.accessTokenExpiresAt ?? null,
     webhookEventAt: null,
@@ -239,7 +230,7 @@ export async function revokeTokens(id: string, connection: StoredConnection) {
     if (shared > 0) return false;
 
     const refreshToken = connection.refreshToken
-      ? await decryptToken(connection.refreshToken)
+      ? await decryptSecret(connection.refreshToken)
       : null;
     const refreshed =
       refreshToken && isExpiring(connection.accessTokenExpiresAt)
@@ -253,7 +244,7 @@ export async function revokeTokens(id: string, connection: StoredConnection) {
       {
         accessToken:
           refreshed?.accessToken ??
-          (await decryptToken(connection.accessToken)),
+          (await decryptSecret(connection.accessToken)),
         refreshToken: refreshed?.refreshToken ?? refreshToken,
       },
       connection.externalAccountId,
@@ -314,13 +305,13 @@ export async function getAccessToken(workspaceId: string, id: ConnectorId) {
       if (connection?.status !== "ACTIVE") return null;
 
       if (!isExpiring(connection.accessTokenExpiresAt)) {
-        return decryptToken(connection.accessToken);
+        return decryptSecret(connection.accessToken);
       }
 
       const tokens = await connector
         .refreshTokens(
           connection.refreshToken
-            ? await decryptToken(connection.refreshToken)
+            ? await decryptSecret(connection.refreshToken)
             : null,
           connection.externalAccountId,
         )
@@ -337,9 +328,9 @@ export async function getAccessToken(workspaceId: string, id: ConnectorId) {
       await tx.connection.update({
         where,
         data: {
-          accessToken: await encryptToken(tokens.accessToken),
+          accessToken: await encryptSecret(tokens.accessToken),
           refreshToken: tokens.refreshToken
-            ? await encryptToken(tokens.refreshToken)
+            ? await encryptSecret(tokens.refreshToken)
             : connection.refreshToken,
           accessTokenExpiresAt: tokens.accessTokenExpiresAt ?? null,
         },

@@ -22,6 +22,7 @@ model User {
   members         Member[]
   invitations     Invitation[]
   connections     Connection[]
+  providers       Provider[]
 
   @@unique([email])
   @@map("user")
@@ -148,6 +149,7 @@ model Organization {
   invitations Invitation[]
   connections Connection[]
   activities  Activity[]
+  providers   Provider[]
 
   @@unique([slug])
   @@map("organization")
@@ -257,4 +259,39 @@ model Activity {
   @@index([workspaceId, parentId, createdAt])
   @@index([parentId, createdAt])
   @@map("activity")
+}
+
+enum ProviderStatus {
+  VERIFIED
+  UNVERIFIED
+  INVALID
+
+  @@map("provider_status")
+}
+
+model Provider {
+  id            String         @id @default(cuid())
+  workspaceId   String         @map("workspace_id")
+  agent         String
+  method        String
+  name          String
+  isDefault     Boolean        @default(false) @map("is_default")
+  status        ProviderStatus
+  statusMessage String?        @map("status_message")
+  settings      Json
+  secrets       String
+  secretHint    String         @map("secret_hint")
+  fingerprint   String
+  checkedAt     DateTime       @map("checked_at")
+  createdById   String?        @map("created_by_id")
+  createdAt     DateTime       @default(now()) @map("created_at")
+  updatedAt     DateTime       @default(now()) @updatedAt @map("updated_at")
+  workspace     Organization   @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  createdBy     User?          @relation(fields: [createdById], references: [id], onDelete: SetNull)
+
+  @@unique([workspaceId, name])
+  @@unique([workspaceId, fingerprint])
+  @@index([workspaceId, agent])
+  @@index([createdById])
+  @@map("provider")
 }
