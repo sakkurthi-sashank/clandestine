@@ -18,6 +18,7 @@
     "lint:fix": "eslint . --fix",
     "prepush": "pnpm format:check && pnpm lint && pnpm build",
     "preview": "next build && next start",
+    "sandbox:build": "node --env-file=.env scripts/build-sandbox.ts",
     "start": "next start",
     "typecheck": "tsc --noEmit"
   },
@@ -48,6 +49,7 @@
     "clsx": "^2.1.1",
     "cmdk": "^1.1.1",
     "date-fns": "^4.4.0",
+    "e2b": "^2.66.0",
     "embla-carousel-react": "^8.6.0",
     "input-otp": "^1.5.0",
     "lucide-react": "^1.83.0",

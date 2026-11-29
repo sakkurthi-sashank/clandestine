@@ -1,10 +1,11 @@
 import {
+  BrainIcon,
   CircleCheckIcon,
   CircleXIcon,
   LoaderCircleIcon,
   type LucideIcon,
   WebhookIcon,
-  ZapIcon,
+  WorkflowIcon,
 } from "lucide-react";
 
 import type { ActivityStatus, ActivityThread, ActivityType } from "./types";
@@ -14,7 +15,8 @@ export const ACTIVITY_TYPES: Record<
   { label: string; timeLabel: string; icon: LucideIcon }
 > = {
   WEBHOOK: { label: "Webhook", timeLabel: "Received", icon: WebhookIcon },
-  TRIGGER: { label: "Trigger", timeLabel: "Started", icon: ZapIcon },
+  TRIGGER: { label: "Trigger", timeLabel: "Started", icon: WorkflowIcon },
+  MEMORY: { label: "Memory", timeLabel: "Saved", icon: BrainIcon },
 };
 
 export const ACTIVITY_STATUSES: Record<

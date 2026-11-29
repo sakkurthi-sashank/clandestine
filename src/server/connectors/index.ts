@@ -18,6 +18,8 @@ import { toWorkspaceRole } from "@/lib/workspace";
 import { recordActivity } from "@/server/activity";
 import { decryptSecret, encryptSecret } from "@/server/crypto";
 import { db } from "@/server/db";
+import { reconcileSessions } from "@/server/sessions";
+import { dispatchTrigger } from "@/server/sessions/dispatch";
 
 import { github } from "./github";
 import { linear } from "./linear";
@@ -342,18 +344,17 @@ export async function getAccessToken(workspaceId: string, id: ConnectorId) {
   );
 }
 
-async function respondAs(
-  connector: OAuthConnector,
-  workspaceId: string,
-  respond: NonNullable<ConnectorEvent["respond"]>,
-) {
-  const accessToken = await getAccessToken(workspaceId, connector.id);
-  if (accessToken) await respond(accessToken);
+async function claimDelivery(connector: ConnectorId, deliveryId: string) {
+  const { count } = await db.webhookDelivery.createMany({
+    data: [{ connector, deliveryId }],
+    skipDuplicates: true,
+  });
+  return count > 0;
 }
 
 export function receiveWebhook(
   connector: OAuthConnector,
-  { accountId, type, revoked, activity, respond }: ConnectorEvent,
+  { accountId, deliveryId, type, revoked, activity, trigger }: ConnectorEvent,
 ) {
   if (!accountId) return;
 
@@ -362,6 +363,10 @@ export function receiveWebhook(
 
   after(async () => {
     try {
+      if (deliveryId && !(await claimDelivery(connector.id, deliveryId))) {
+        return;
+      }
+
       const connections = await db.connection.updateManyAndReturn({
         where: {
           connector: connector.id,
@@ -374,9 +379,8 @@ export function receiveWebhook(
       const [connection] = connections;
       if (!connection) return;
 
-      await Promise.all([
-        activity &&
-          recordActivity(
+      const recorded = activity
+        ? await recordActivity(
             connections.map(({ workspaceId, externalAccountName }) => ({
               ...activity,
               workspaceId,
@@ -385,13 +389,33 @@ export function receiveWebhook(
               event: type,
               title: activity.title ?? externalAccountName,
             })),
-          ).catch(logError),
-        !revoked &&
-          respond &&
-          respondAs(connector, connection.workspaceId, respond).catch(logError),
-      ]);
+          ).catch((error: unknown) => {
+            logError(error);
+            return [];
+          })
+        : [];
+
+      if (revoked || !trigger) return;
+
+      const { workspaceId } = connection;
+      const accessToken = await getAccessToken(workspaceId, connector.id);
+      const incoming = accessToken ? await trigger(accessToken) : null;
+      if (!incoming) return;
+
+      await dispatchTrigger({
+        connector,
+        workspaceId,
+        type,
+        activityId:
+          recorded.find((row) => row.workspaceId === workspaceId)?.id ?? null,
+        incoming,
+      });
     } catch (error) {
       logError(error);
+    } finally {
+      await reconcileSessions().catch((error: unknown) =>
+        console.error("Couldn't reconcile sessions", error),
+      );
     }
   });
 }

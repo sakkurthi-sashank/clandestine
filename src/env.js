@@ -22,6 +22,8 @@ export const env = createEnv({
     SLACK_CLIENT_ID: z.string(),
     SLACK_CLIENT_SECRET: z.string(),
     SLACK_SIGNING_SECRET: z.string().min(1),
+    E2B_API_KEY: z.string().min(1).optional(),
+    E2B_TEMPLATE: z.string().min(1).default("clandestine-agent"),
     RESEND_API_KEY: z.string(),
     RESEND_FROM_EMAIL: z.email(),
     NODE_ENV: z
@@ -60,6 +62,8 @@ export const env = createEnv({
     SLACK_CLIENT_ID: process.env.SLACK_CLIENT_ID,
     SLACK_CLIENT_SECRET: process.env.SLACK_CLIENT_SECRET,
     SLACK_SIGNING_SECRET: process.env.SLACK_SIGNING_SECRET,
+    E2B_API_KEY: process.env.E2B_API_KEY,
+    E2B_TEMPLATE: process.env.E2B_TEMPLATE,
     NODE_ENV: process.env.NODE_ENV,
     NEXT_PUBLIC_BASE_URL: process.env.NEXT_PUBLIC_BASE_URL,
     // NEXT_PUBLIC_CLIENTVAR: process.env.NEXT_PUBLIC_CLIENTVAR,

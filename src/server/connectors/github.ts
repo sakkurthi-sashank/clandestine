@@ -2,17 +2,37 @@ import { App, Octokit, RequestError } from "octokit";
 import { z } from "zod";
 
 import { env } from "@/env";
+import type { TriggerAccess, TriggerEventId } from "@/lib/triggers";
 
 import type {
   ConnectorActivity,
   ConnectorTokenSet,
+  IncomingTrigger,
   OAuthConnector,
 } from "./types";
 import { isSigned, parseJson } from "./webhook";
 
 const REVOKED_INSTALLATION_ACTIONS = ["deleted", "suspend"];
-const BOT_LOGIN = `${env.GITHUB_APP_SLUG}[bot]`;
+const OPENED_PULL_REQUEST_ACTIONS = ["opened", "reopened", "ready_for_review"];
+const TRUSTED_ASSOCIATIONS = ["OWNER", "MEMBER", "COLLABORATOR"];
+const COMMENT_MAX_LENGTH = 65_000;
+const DESCRIPTION_MAX_LENGTH = 4000;
+const GITHUB_API = "https://api.github.com";
+export const BOT_LOGIN = `${env.GITHUB_APP_SLUG}[bot]`;
 const MENTION = new RegExp(`(^|[^\\w-])@${env.GITHUB_APP_SLUG}(?![\\w-])`, "i");
+const REVIEW_COMMAND = new RegExp(
+  `(^|[^\\w-])@${env.GITHUB_APP_SLUG}\\s+review\\b`,
+  "i",
+);
+
+const ACCESS_PERMISSIONS: Record<
+  TriggerAccess,
+  Record<string, "read" | "write">
+> = {
+  read: { contents: "read", issues: "read", pull_requests: "read" },
+  comment: { contents: "read", issues: "write", pull_requests: "write" },
+  push: { contents: "write", issues: "write", pull_requests: "write" },
+};
 
 const GitHubClient = Octokit.defaults({
   request: {
@@ -33,32 +53,62 @@ const app = new App({
   Octokit: GitHubClient,
 });
 
+const userSchema = z.object({
+  login: z.string(),
+  avatar_url: z.string().optional(),
+  type: z.string().optional(),
+});
+
 const threadSchema = z.object({
   number: z.number(),
   title: z.string(),
   html_url: z.string(),
   body: z.string().nullable(),
+  user: userSchema.optional(),
+  author_association: z.string().optional(),
+  labels: z.array(z.object({ name: z.string() })).optional(),
+});
+
+const pullRequestSchema = threadSchema.extend({
+  issue_url: z.string(),
+  draft: z.boolean().optional(),
+  base: z.object({ ref: z.string() }),
+  head: z.object({ ref: z.string() }),
 });
 
 const webhookSchema = z.object({
   action: z.string().optional(),
   installation: z.object({ id: z.number() }).optional(),
-  sender: z
-    .object({ login: z.string(), avatar_url: z.string().optional() })
-    .optional(),
+  sender: userSchema.optional(),
   repository: z.object({ full_name: z.string() }).optional(),
+  label: z.object({ name: z.string() }).optional(),
   comment: z
     .object({
       url: z.string(),
       html_url: z.string(),
       body: z.string().nullable(),
+      user: userSchema.optional(),
+      author_association: z.string().optional(),
     })
     .optional(),
-  issue: threadSchema.extend({ url: z.string() }).optional(),
-  pull_request: threadSchema.extend({ issue_url: z.string() }).optional(),
+  issue: threadSchema
+    .extend({ url: z.string(), pull_request: z.object({}).optional() })
+    .optional(),
+  pull_request: pullRequestSchema.optional(),
 });
 
 type Webhook = z.infer<typeof webhookSchema>;
+
+type PullRequest = z.infer<typeof pullRequestSchema>;
+
+const repositoriesSchema = z.object({
+  repositories: z.array(z.object({ full_name: z.string() })),
+});
+
+const replyToSchema = z.object({
+  commentsUrl: z.string(),
+  reactionUrl: z.string(),
+});
 
 function isNotFound(error: unknown) {
   return error instanceof RequestError && error.status === 404;
@@ -98,6 +148,168 @@ function getSubject(
     return { ...pull_request, url: pull_request.issue_url };
   }
   return undefined;
+}
+
+function getTriggerEvent(
+  type: string,
+  action: string,
+  mention: Subject | undefined,
+  isPullRequest: boolean,
+): TriggerEventId | null {
+  if (mention) {
+    return isPullRequest && REVIEW_COMMAND.test(mention.body ?? "")
+      ? "github.review_requested"
+      : "github.mention";
+  }
+  if (type === "pull_request" && OPENED_PULL_REQUEST_ACTIONS.includes(action)) {
+    return "github.pull_request.opened";
+  }
+  if (type === "pull_request" && action === "synchronize") {
+    return "github.pull_request.synchronize";
+  }
+  if (type === "issues" && action === "opened") return "github.issues.opened";
+  if ((type === "issues" || type === "pull_request") && action === "labeled") {
+    return "github.labeled";
+  }
+  return null;
+}
+
+async function fetchPullRequest(
+  accessToken: string,
+  repository: string,
+  number: number,
+) {
+  const { data } = await new GitHubClient({ auth: accessToken }).request(
+    "GET /repos/{owner}/{repo}/pulls/{pull_number}",
+    {
+      owner: repository.split("/")[0] ?? "",
+      repo: repository.split("/")[1] ?? "",
+      pull_number: number,
+    },
+  );
+  return pullRequestSchema.parse(data);
+}
+
+function summarize(
+  event: TriggerEventId,
+  action: string,
+  kind: string,
+  label: string | undefined,
+) {
+  if (event === "github.review_requested")
+    return "asked Clandestine for a review";
+  if (event === "github.mention") return "mentioned Clandestine";
+  if (event === "github.pull_request.synchronize") {
+    return "pushed to a pull request";
+  }
+  if (event === "github.labeled")
+    return `added the label “${label}” to a ${kind}`;
+  if (action === "ready_for_review") {
+    return "marked a pull request ready for review";
+  }
+  return `${action} ${kind === "issue" ? "an issue" : "a pull request"}`;
+}
+
+function truncate(text: string, length: number) {
+  return text.length > length ? `${text.slice(0, length - 1)}…` : text;
+}
+
+async function getTrigger(
+  accessToken: string,
+  event: TriggerEventId,
+  data: Webhook,
+  mention: Subject | undefined,
+): Promise<IncomingTrigger | null> {
+  const { action = "", repository, issue, sender, label } = data;
+  const thread = data.pull_request ?? issue;
+  if (!repository || !thread) return null;
+
+  const isPullRequest = Boolean(data.pull_request ?? issue?.pull_request);
+  const pullRequest: PullRequest | undefined =
+    data.pull_request ??
+    (isPullRequest
+      ? await fetchPullRequest(accessToken, repository.full_name, thread.number)
+      : undefined);
+
+  const author =
+    mention?.user ??
+    (event === "github.labeled" ? sender : thread.user) ??
+    sender;
+  const association = mention?.author_association ?? thread.author_association;
+  const kind = isPullRequest ? "pull request" : "issue";
+  const reference = `${repository.full_name}#${thread.number}`;
+  const issueUrl = `${GITHUB_API}/repos/${repository.full_name}/issues/${thread.number}`;
+
+  return {
+    event,
+    subject: {
+      key: `github:${reference}`,
+      title: thread.title,
+      context: reference,
+      url: mention?.html_url ?? thread.html_url,
+    },
+    actor: author
+      ? { name: author.login, image: author.avatar_url ?? null }
+      : null,
+    summary: summarize(event, action, kind, label?.name),
+    trusted: TRUSTED_ASSOCIATIONS.includes(association ?? ""),
+    continues: event === "github.mention",
+    values: {
+      repository: repository.full_name,
+      baseBranch: pullRequest?.base.ref,
+      author: author?.login,
+      collaborator: TRUSTED_ASSOCIATIONS.includes(association ?? ""),
+      bot: author?.type === "Bot",
+      draft: pullRequest?.draft ?? false,
+      labels: (pullRequest?.labels ?? thread.labels ?? []).map(
+        ({ name }) => name,
+      ),
+      label: label?.name,
+      kind,
+      message: mention?.body ?? thread.body ?? "",
+    },
+    request: mention?.body ?? null,
+    details: [
+      `GitHub ${kind} ${reference}: ${thread.title}`,
+      thread.html_url,
+      pullRequest &&
+        `Base branch: ${pullRequest.base.ref}. Head branch: ${pullRequest.head.ref}.`,
+      label && `Label added: ${label.name}`,
+      thread.body &&
+        `Description:\n${truncate(thread.body, DESCRIPTION_MAX_LENGTH)}`,
+      mention && `Requested in ${mention.html_url}`,
+    ]
+      .filter(Boolean)
+      .join("\n"),
+    repository: repository.full_name,
+    replyTo: {
+      commentsUrl: `${issueUrl}/comments`,
+      reactionUrl: `${mention?.url ?? issueUrl}/reactions`,
+    },
+  };
+}
+
+export async function createSessionToken(
+  installationId: string,
+  access: TriggerAccess,
+  repository: string | null,
+) {
+  const { data } = await app.octokit.rest.apps.createInstallationAccessToken({
+    installation_id: Number(installationId),
+    permissions: ACCESS_PERMISSIONS[access],
+    ...(repository && { repositories: [repository.split("/")[1] ?? ""] }),
+  });
+  return data.token;
+}
+
+export async function listRepositories(accessToken: string) {
+  const { data } = await new GitHubClient({ auth: accessToken }).request(
+    "GET /installation/repositories",
+    { per_page: 100 },
+  );
+  return repositoriesSchema
+    .parse(data)
+    .repositories.map(({ full_name }) => full_name);
 }
 
 type Subject = NonNullable<ReturnType<typeof getSubject>>;
@@ -200,27 +412,52 @@ export const github: OAuthConnector = {
     const event = webhookSchema.safeParse(parseJson(body));
     if (!type || !event.success) return null;
 
-    const { action = "", installation, sender } = event.data;
+    const {
+      action = "",
+      installation,
+      sender,
+      issue,
+      pull_request,
+    } = event.data;
     const revoked =
       type === "installation" && REVOKED_INSTALLATION_ACTIONS.includes(action);
-    const subject =
-      sender?.login === BOT_LOGIN ? undefined : getSubject(type, event.data);
+    const fromSelf = sender?.login === BOT_LOGIN;
+    const subject = fromSelf ? undefined : getSubject(type, event.data);
     const mention =
       subject?.body && MENTION.test(subject.body) ? subject : undefined;
+    const triggerEvent = fromSelf
+      ? null
+      : getTriggerEvent(
+          type,
+          action,
+          mention,
+          Boolean(pull_request ?? issue?.pull_request),
+        );
 
     return {
       accountId: installation ? String(installation.id) : null,
+      deliveryId: request.headers.get("x-github-delivery"),
       type: action ? `${type}.${action}` : type,
       revoked,
       activity: getActivity(event.data, revoked, mention),
-      respond: mention
-        ? async (accessToken) => {
-            await new GitHubClient({ auth: accessToken }).request(
-              `POST ${mention.url}/reactions`,
-              { content: "eyes" },
-            );
-          }
+      trigger: triggerEvent
+        ? (accessToken) =>
+            getTrigger(accessToken, triggerEvent, event.data, mention)
         : undefined,
     };
+  },
+  async acknowledge(accessToken, replyTo) {
+    const { reactionUrl } = replyToSchema.parse(replyTo);
+    await new GitHubClient({ auth: accessToken }).request(
+      `POST ${reactionUrl}`,
+      { content: "eyes" },
+    );
+  },
+  async postReply(accessToken, replyTo, { body }) {
+    const { commentsUrl } = replyToSchema.parse(replyTo);
+    await new GitHubClient({ auth: accessToken }).request(
+      `POST ${commentsUrl}`,
+      { body: truncate(body, COMMENT_MAX_LENGTH) },
+    );
   },
 };

@@ -12,7 +12,11 @@ import { env } from "@/env";
 import { CONNECTORS } from "@/lib/connectors";
 
 import { oauth2Tokens } from "./oauth2";
-import type { ConnectorActivity, OAuthConnector } from "./types";
+import type {
+  ConnectorActivity,
+  IncomingTrigger,
+  OAuthConnector,
+} from "./types";
 
 const LINEAR_API = "https://api.linear.app";
 const SETTLED_STATE_TYPES = ["started", "completed", "canceled"];
@@ -23,22 +27,28 @@ const NOTIFICATION_SUMMARIES: Record<string, string> = {
 
 const promptSchema = z.object({ body: z.string() });
 
+const replyToSchema = z.object({
+  agentSessionId: z.string(),
+  appUserId: z.string(),
+  issueId: z.string().optional(),
+});
+
 const webhooks = new LinearWebhookClient(env.LINEAR_WEBHOOK_SECRET);
 
-async function startSession(
+async function acknowledge(
   accessToken: string,
-  { agentSession, appUserId }: AgentSessionEventWebhookPayload,
+  { agentSessionId, appUserId, issueId }: z.infer<typeof replyToSchema>,
 ) {
   const client = new LinearClient({ accessToken });
 
   await client.createAgentActivity({
-    agentSessionId: agentSession.id,
+    agentSessionId,
     content: { type: "thought", body: "Picked this up." },
   });
 
-  if (!agentSession.issueId) return;
+  if (!issueId) return;
 
-  const issue = await client.issue(agentSession.issueId);
+  const issue = await client.issue(issueId);
   if (issue.delegateId !== appUserId) return;
 
   const [state, team] = await Promise.all([issue.state, issue.team]);
@@ -67,6 +77,64 @@ function toTeamAccess(added: number, removed: number) {
   return added
     ? `Clandestine gained access to ${teams(added)}`
     : `Clandestine lost access to ${teams(removed)}`;
+}
+
+function getTrigger({
+  action,
+  agentSession,
+  agentActivity,
+  appUserId,
+  promptContext,
+}: AgentSessionEventWebhookPayload): IncomingTrigger | null {
+  const prompted = action === "prompted";
+  if (!prompted && action !== "created") return null;
+
+  const { issue, comment, creatorId } = agentSession;
+  const prompt = promptSchema.safeParse(agentActivity?.content);
+  const request = prompted
+    ? prompt.success
+      ? prompt.data.body
+      : null
+    : comment && comment.userId === creatorId
+      ? comment.body
+      : null;
+  const actor = toActor(prompted ? agentActivity?.user : agentSession.creator);
+
+  return {
+    event: "linear.agent_session.created",
+    subject: {
+      key: `linear:${agentSession.id}`,
+      title: issue?.title ?? "Linear request",
+      context: issue?.identifier ?? null,
+      url: agentSession.url ?? issue?.url ?? "https://linear.app",
+    },
+    actor: actor ?? null,
+    summary: prompted ? "replied to Clandestine" : "brought in Clandestine",
+    trusted: true,
+    continues: prompted,
+    stop: prompted && agentActivity?.signal === "stop",
+    values: {
+      team: issue?.team.key,
+      author: actor?.name,
+      message: request ?? "",
+    },
+    request,
+    details:
+      promptContext ??
+      [
+        issue && `Linear issue ${issue.identifier}: ${issue.title}`,
+        issue?.url,
+        issue?.description && `Description:\n${issue.description}`,
+      ]
+        .filter(Boolean)
+        .join("\n"),
+    repository: null,
+    replyTo: {
+      agentSessionId: agentSession.id,
+      appUserId,
+      ...(agentSession.issueId && { issueId: agentSession.issueId }),
+    },
+  };
 }
 
 function getActivity(
@@ -183,17 +251,25 @@ export const linear: OAuthConnector = {
     }
 
     const { type, action, organizationId } = payload;
-    const session =
-      "agentSession" in payload && action === "created" ? payload : null;
+    const trigger = "agentSession" in payload ? getTrigger(payload) : null;
 
     return {
       accountId: organizationId,
+      deliveryId: request.headers.get("linear-delivery"),
       type: `${type}.${action}`,
       revoked: type === "OAuthApp" && action === "revoked",
       activity: getActivity(payload),
-      respond: session
-        ? (accessToken) => startSession(accessToken, session)
-        : undefined,
+      trigger: trigger ? async () => trigger : undefined,
     };
+  },
+  async acknowledge(accessToken, replyTo) {
+    await acknowledge(accessToken, replyToSchema.parse(replyTo));
+  },
+  async postReply(accessToken, replyTo, { body, error }) {
+    const { agentSessionId } = replyToSchema.parse(replyTo);
+    await new LinearClient({ accessToken }).createAgentActivity({
+      agentSessionId,
+      content: { type: error ? "error" : "response", body },
+    });
   },
 };

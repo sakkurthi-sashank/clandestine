@@ -23,6 +23,8 @@ model User {
   invitations     Invitation[]
   connections     Connection[]
   providers       Provider[]
+  triggers        Trigger[]
+  memories        Memory[]
 
   @@unique([email])
   @@map("user")
@@ -150,6 +152,9 @@ model Organization {
   connections Connection[]
   activities  Activity[]
   providers   Provider[]
+  triggers    Trigger[]
+  sessions    AgentSession[]
+  memories    Memory[]
 
   @@unique([slug])
   @@map("organization")
@@ -222,6 +227,7 @@ model Connection {
 enum ActivityType {
   WEBHOOK
   TRIGGER
+  MEMORY
 
   @@map("activity_type")
 }
@@ -288,10 +294,141 @@ model Provider {
   updatedAt     DateTime       @default(now()) @updatedAt @map("updated_at")
   workspace     Organization   @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
   createdBy     User?          @relation(fields: [createdById], references: [id], onDelete: SetNull)
+  triggers      Trigger[]
+  sessions      AgentSession[]
 
   @@unique([workspaceId, name])
   @@unique([workspaceId, fingerprint])
   @@index([workspaceId, agent])
   @@index([createdById])
   @@map("provider")
+}
+
+model Trigger {
+  id           String         @id @default(cuid())
+  workspaceId  String         @map("workspace_id")
+  builtinKey   String?        @map("builtin_key")
+  name         String?
+  event        String?
+  filters      Json?
+  options      Json?
+  instructions String?
+  access       String?
+  repository   String?
+  maxMinutes   Int?           @map("max_minutes")
+  agent        String?
+  providerId   String?        @map("provider_id")
+  enabled      Boolean        @default(true)
+  createdById  String?        @map("created_by_id")
+  createdAt    DateTime       @default(now()) @map("created_at")
+  updatedAt    DateTime       @default(now()) @updatedAt @map("updated_at")
+  workspace    Organization   @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  provider     Provider?      @relation(fields: [providerId], references: [id], onDelete: SetNull)
+  createdBy    User?          @relation(fields: [createdById], references: [id], onDelete: SetNull)
+  sessions     AgentSession[]
+
+  @@unique([workspaceId, builtinKey])
+  @@index([workspaceId, event])
+  @@index([providerId])
+  @@index([createdById])
+  @@map("trigger")
+}
+
+enum SessionStatus {
+  QUEUED
+  RUNNING
+  SUCCEEDED
+  FAILED
+  CANCELLED
+
+  @@map("session_status")
+}
+
+model AgentSession {
+  id           String        @id @default(cuid())
+  workspaceId  String        @map("workspace_id")
+  triggerId    String?       @map("trigger_id")
+  triggerKey   String        @map("trigger_key")
+  trigger      Json
+  connector    String
+  event        String
+  subjectKey   String        @map("subject_key")
+  title        String
+  context      String?
+  url          String?
+  replyTo      Json          @map("reply_to")
+  actorName    String?       @map("actor_name")
+  actorImage   String?       @map("actor_image")
+  agent        String
+  providerId   String?       @map("provider_id")
+  status       SessionStatus @default(QUEUED)
+  prompt       String
+  result       String?
+  error        String?
+  sandboxId    String?       @map("sandbox_id")
+  resumeId     String?       @map("resume_id")
+  pending      String[]      @default([])
+  turns        Int           @default(0)
+  costUsd      Decimal?      @map("cost_usd") @db.Decimal(10, 4)
+  inputTokens  Int?          @map("input_tokens")
+  outputTokens Int?          @map("output_tokens")
+  activityId   String?       @map("activity_id")
+  createdAt    DateTime      @default(now()) @map("created_at")
+  startedAt    DateTime?     @map("started_at")
+  finishedAt   DateTime?     @map("finished_at")
+  deadlineAt   DateTime?     @map("deadline_at")
+  workspace    Organization  @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  triggerRow   Trigger?      @relation(fields: [triggerId], references: [id], onDelete: SetNull)
+  provider     Provider?     @relation(fields: [providerId], references: [id], onDelete: SetNull)
+  memories     Memory[]
+
+  @@index([workspaceId, createdAt])
+  @@index([workspaceId, subjectKey, createdAt])
+  @@index([workspaceId, triggerKey, createdAt])
+  @@index([triggerId])
+  @@index([providerId])
+  @@index([status, deadlineAt])
+  @@index([sandboxId, finishedAt])
+  @@map("agent_session")
+}
+
+model WebhookDelivery {
+  connector  String
+  deliveryId String   @map("delivery_id")
+  receivedAt DateTime @default(now()) @map("received_at")
+
+  @@id([connector, deliveryId])
+  @@index([receivedAt])
+  @@map("webhook_delivery")
+}
+
+enum MemoryStatus {
+  ACTIVE
+  SUGGESTED
+
+  @@map("memory_status")
+}
+
+model Memory {
+  id          String        @id @default(cuid())
+  workspaceId String        @map("workspace_id")
+  content     String
+  repository  String?
+  status      MemoryStatus  @default(ACTIVE)
+  source      String
+  sourceUrl   String?       @map("source_url")
+  connector   String?
+  authorName  String?       @map("author_name")
+  sessionId   String?       @map("session_id")
+  createdById String?       @map("created_by_id")
+  createdAt   DateTime      @default(now()) @map("created_at")
+  updatedAt   DateTime      @default(now()) @updatedAt @map("updated_at")
+  workspace   Organization  @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  session     AgentSession? @relation(fields: [sessionId], references: [id], onDelete: SetNull)
+  createdBy   User?         @relation(fields: [createdById], references: [id], onDelete: SetNull)
+
+  @@index([workspaceId, status, createdAt])
+  @@index([sessionId])
+  @@index([createdById])
+  @@map("memory")
 }

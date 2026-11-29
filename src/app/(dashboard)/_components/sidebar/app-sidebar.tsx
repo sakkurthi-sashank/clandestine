@@ -18,13 +18,16 @@ import {
 import { usePathname } from "next/navigation";
 import {
   Activity,
+  Brain,
   Cable,
   Cpu,
   HelpCircle,
   LayoutGrid,
   MessageSquare,
   Settings,
+  SquareTerminal,
   Users,
+  Workflow,
 } from "lucide-react";
 
 const topNavItems = [
@@ -34,9 +37,24 @@ const topNavItems = [
     icon: LayoutGrid,
   },
   {
+    title: "Sessions",
+    href: "/sessions",
+    icon: SquareTerminal,
+  },
+  {
     title: "Activity",
     href: "/activity",
     icon: Activity,
+  },
+  {
+    title: "Triggers",
+    href: "/triggers",
+    icon: Workflow,
+  },
+  {
+    title: "Memory",
+    href: "/memory",
+    icon: Brain,
   },
   {
     title: "Connectors",

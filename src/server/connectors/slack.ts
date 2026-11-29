@@ -6,15 +6,22 @@ import { env } from "@/env";
 import { CONNECTORS } from "@/lib/connectors";
 
 import { oauth2Tokens } from "./oauth2";
-import type { ConnectorActivity, OAuthConnector } from "./types";
+import type {
+  ConnectorActivity,
+  IncomingTrigger,
+  OAuthConnector,
+} from "./types";
 import { isSigned, parseJson } from "./webhook";
 
 const SLACK_API = "https://slack.com/api";
 const WEBHOOK_MAX_AGE_SECONDS = 5 * 60;
+const MARKDOWN_MAX_LENGTH = 12_000;
+const TITLE_MAX_LENGTH = 80;
 
 const webhookSchema = z.object({
   type: z.string(),
   team_id: z.string().optional(),
+  event_id: z.string().optional(),
   challenge: z.string().optional(),
   authorizations: z.array(z.object({ user_id: z.string() })).optional(),
   event: z
@@ -22,11 +29,20 @@ const webhookSchema = z.object({
       type: z.string(),
       channel: z.string().optional(),
       ts: z.string().optional(),
+      thread_ts: z.string().optional(),
       text: z.string().optional(),
       tokens: z.object({ bot: z.array(z.string()).optional() }).optional(),
     })
     .optional(),
 });
+
+const replyToSchema = z.object({
+  channel: z.string(),
+  ts: z.string(),
+  threadTs: z.string(),
+});
+
+type Mention = { team: string; channel: string; ts: string; threadTs: string };
 
 const ENTITIES: Record<string, string> = { amp: "&", lt: "<", gt: ">" };
 
@@ -53,6 +69,47 @@ function slackClient(accessToken: string) {
     timeout: 5000,
     retryConfig: { retries: 0 },
   });
+}
+
+function channelUrl(team: string, channel: string) {
+  return `https://slack.com/app_redirect?${new URLSearchParams({ team, channel })}`;
+}
+
+function truncate(text: string, length: number) {
+  return text.length > length ? `${text.slice(0, length - 1)}…` : text;
+}
+
+async function getTrigger(
+  accessToken: string,
+  { team, channel, ts, threadTs }: Mention,
+  text: string,
+): Promise<IncomingTrigger> {
+  const info = await slackClient(accessToken)
+    .conversations.info({ channel })
+    .catch(() => null);
+  const name = info?.channel?.name;
+  const firstLine = text.trim().split("\n")[0] ?? "";
+
+  return {
+    event: "slack.app_mention",
+    subject: {
+      key: `slack:${team}:${channel}:${threadTs}`,
+      title: firstLine
+        ? truncate(firstLine, TITLE_MAX_LENGTH)
+        : "Slack request",
+      context: name ? `#${name}` : null,
+      url: channelUrl(team, channel),
+    },
+    actor: null,
+    summary: "Clandestine was mentioned",
+    trusted: true,
+    continues: true,
+    values: { channel: name ?? channel, message: text },
+    request: text,
+    details: `Slack message in ${name ? `#${name}` : "a channel"}${threadTs === ts ? "" : ", in a thread"}.`,
+    repository: null,
+    replyTo: { channel, ts, threadTs },
+  };
 }
 
 export const slack: OAuthConnector = {
@@ -121,19 +178,26 @@ export const slack: OAuthConnector = {
     if (type === "url_verification") {
       return {
         accountId: null,
+        deliveryId: null,
         type,
         revoked: false,
         reply: { challenge: challenge ?? "" },
       };
     }
 
-    const mention =
+    const mention: Mention | null =
       event?.type === "app_mention" &&
       event.channel &&
       event.ts &&
       !request.headers.has("x-slack-retry-num")
-        ? { channel: event.channel, timestamp: event.ts }
+        ? {
+            team: team_id ?? "",
+            channel: event.channel,
+            ts: event.ts,
+            threadTs: event.thread_ts ?? event.ts,
+          }
         : null;
+    const text = formatText(event?.text ?? "", authorizations?.[0]?.user_id);
 
     const uninstalled = event?.type === "app_uninstalled";
     const revoked =
@@ -149,24 +213,38 @@ export const slack: OAuthConnector = {
       : mention
         ? {
             summary: "Clandestine was mentioned",
-            body: formatText(event?.text ?? "", authorizations?.[0]?.user_id),
-            url: `https://slack.com/app_redirect?${new URLSearchParams({ team: team_id ?? "", channel: mention.channel })}`,
+            body: text,
+            url: channelUrl(mention.team, mention.channel),
           }
         : undefined;
 
     return {
       accountId: team_id ?? null,
+      deliveryId: payload.data.event_id ?? null,
       type: event?.type ?? type,
       revoked,
       activity,
-      respond: mention
-        ? async (accessToken) => {
-            await slackClient(accessToken).reactions.add({
-              ...mention,
-              name: "eyes",
-            });
-          }
+      trigger: mention
+        ? (accessToken) => getTrigger(accessToken, mention, text)
         : undefined,
     };
+  },
+  async acknowledge(accessToken, replyTo) {
+    const { channel, ts } = replyToSchema.parse(replyTo);
+    await slackClient(accessToken).reactions.add({
+      channel,
+      timestamp: ts,
+      name: "eyes",
+    });
+  },
+  async postReply(accessToken, replyTo, { body }) {
+    const { channel, threadTs } = replyToSchema.parse(replyTo);
+    const text = truncate(body, MARKDOWN_MAX_LENGTH);
+    await slackClient(accessToken).chat.postMessage({
+      channel,
+      thread_ts: threadTs,
+      text,
+      blocks: [{ type: "markdown", text }],
+    });
   },
 };

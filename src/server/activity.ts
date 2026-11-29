@@ -1,6 +1,7 @@
 import type { ActivityStatus, ActivityType } from "@/generated/prisma/client";
 import type { ActivityDetail } from "@/lib/activity";
 import type { ConnectorId } from "@/lib/connectors";
+import { redactSecrets } from "@/lib/secrets";
 import { db } from "@/server/db";
 
 const EXCERPT_LENGTH = 500;
@@ -31,7 +32,7 @@ function toExcerpt(text: string | null | undefined) {
     .replace(/ ?\n ?/g, "\n")
     .replace(/\n{3,}/g, "\n\n")
     .trim();
-  return excerpt ? excerpt.slice(0, EXCERPT_LENGTH) : null;
+  return excerpt ? redactSecrets(excerpt).slice(0, EXCERPT_LENGTH) : null;
 }
 
 async function findThreads(activities: ActivityInput[]) {

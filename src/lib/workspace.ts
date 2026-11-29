@@ -46,6 +46,10 @@ export function canManageProviders(role: WorkspaceRole) {
   return role === "owner" || role === "admin";
 }
 
+export function canManageTriggers(role: WorkspaceRole) {
+  return role === "owner" || role === "admin";
+}
+
 export function canDeleteWorkspace(role: WorkspaceRole) {
   return role === "owner";
 }
