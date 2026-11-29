@@ -56,14 +56,14 @@ export function VerifyEmailForm({
                 <Link href="/signin">Go to sign in</Link>
               </Button>
               <FieldDescription className="text-center">
-                Didn&apos;t receive it? Check spam or{" "}
+                Didn&apos;t receive it? Check spam, or{" "}
                 <Link
-                  href="/signup"
+                  href="/signin"
                   className="hover:text-primary underline underline-offset-4"
                 >
-                  try signing up again
-                </Link>
-                .
+                  sign in again
+                </Link>{" "}
+                to get a new link.
               </FieldDescription>
             </Field>
           </div>

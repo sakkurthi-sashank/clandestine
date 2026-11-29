@@ -20,11 +20,8 @@ import {
 import { ChartContainer, ChartTooltip } from "@/components/ui/chart";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 
-import {
-  segmentedClassName,
-  segmentedItemClassName,
-} from "../../providers/_components/segmented";
-import { formatCount, formatCurrency, formatDay } from "./format";
+import { segmentedClassName, segmentedItemClassName } from "../segmented";
+import { formatCount, formatCurrency, formatDay } from "@/lib/format";
 import type { DaySeries } from "./types";
 
 type OutcomeKey = "succeeded" | "failed" | "cancelled";

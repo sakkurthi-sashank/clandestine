@@ -44,7 +44,11 @@ function DeleteForm({
           ? `${promoted} is now the default for ${agent.name}.`
           : undefined,
       });
-      await utils.providers.list.invalidate();
+      await Promise.all([
+        utils.providers.list.invalidate(),
+        utils.triggers.list.invalidate(),
+        utils.dashboard.invalidate(),
+      ]);
     },
     onError: (error) =>
       toast.error(getErrorMessage(error, "Couldn't delete the provider.")),

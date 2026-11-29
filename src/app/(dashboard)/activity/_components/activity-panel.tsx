@@ -5,7 +5,7 @@ import { ArrowUpRightIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { CONNECTORS } from "@/lib/connectors";
 
-import { formatDuration, formatTimestamp } from "./activity-format";
+import { formatDuration, formatTimestamp } from "@/lib/format";
 import { ACTIVITY_STATUSES, ACTIVITY_TYPES } from "./activity-meta";
 import {
   ActivityMessage,

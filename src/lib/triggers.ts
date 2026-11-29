@@ -394,6 +394,10 @@ export const repositorySchema = z
   .regex(
     /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/,
     "Enter a repository like acme/web.",
+  )
+  .refine(
+    (value) => value.split("/").every((part) => part !== "." && part !== ".."),
+    "Enter a repository like acme/web.",
   );
 
 export const triggerSettingsSchema = z.object({
@@ -437,6 +441,20 @@ export function filterIssue(
     }
     if (!operatorsFor(filter.field).includes(filter.op)) {
       return `${TRIGGER_FIELDS[filter.field].label} can't use “${TRIGGER_OPERATORS[filter.op].label}”.`;
+    }
+    const field = getField(filter.field);
+    if (
+      field.kind === "boolean" &&
+      (filter.values.length !== 1 ||
+        !["true", "false"].includes(filter.values[0] ?? ""))
+    ) {
+      return `${field.label} must be Yes or No.`;
+    }
+    if (
+      field.kind === "choice" &&
+      filter.values.some((value) => !field.options?.includes(value))
+    ) {
+      return `Choose a valid value for ${field.label}.`;
     }
   }
   return null;

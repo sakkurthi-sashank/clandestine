@@ -36,7 +36,7 @@ const formSchema = z.object({
   email: z.email("Invalid email."),
   password: z
     .string()
-    .min(6, { message: "Password must be at least 6 characters." })
+    .min(8, { message: "Password must be at least 8 characters." })
     .max(128, { message: "Password is too long." }),
 });
 
@@ -197,7 +197,7 @@ export function SignUpForm({
                       )}
                       {!fieldState.invalid && (
                         <FieldDescription>
-                          Use at least 6 characters.
+                          Use at least 8 characters.
                         </FieldDescription>
                       )}
                     </Field>

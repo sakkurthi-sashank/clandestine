@@ -1,6 +1,7 @@
 "use client";
 
 import { keepPreviousData } from "@tanstack/react-query";
+import { useSearchParams } from "next/navigation";
 import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
@@ -9,10 +10,7 @@ import { getErrorMessage } from "@/lib/errors";
 import { cn } from "@/lib/utils";
 import { api } from "@/trpc/react";
 
-import {
-  segmentedClassName,
-  segmentedItemClassName,
-} from "../../providers/_components/segmented";
+import { segmentedClassName, segmentedItemClassName } from "../segmented";
 import { PageHeader } from "../page-header";
 import { AttentionCard } from "./attention-card";
 import { ConnectorsCard } from "./connectors-card";
@@ -22,8 +20,8 @@ import {
   formatCurrency,
   formatPercent,
   formatSeconds,
-  successRate,
-} from "./format";
+} from "@/lib/format";
+import { successRate } from "./success-rate";
 import { MemoryCard } from "./memory-card";
 import { SessionListCard } from "./session-list-card";
 import { SessionsChart } from "./sessions-chart";
@@ -136,12 +134,12 @@ function KpiRow({ overview }: { overview: Overview }) {
   );
 }
 
-export function DashboardView({
-  initialRange,
-}: {
-  initialRange: DashboardRange;
-}) {
-  const [range, setRange] = useState(initialRange);
+function toRange(value: string | null): DashboardRange {
+  return RANGES.find((item) => item.value === value)?.value ?? "7d";
+}
+
+export function DashboardView() {
+  const range = toRange(useSearchParams().get("range"));
   const [timeZone] = useState(
     () => Intl.DateTimeFormat().resolvedOptions().timeZone,
   );
@@ -159,7 +157,6 @@ export function DashboardView({
   );
 
   const changeRange = (next: DashboardRange) => {
-    setRange(next);
     window.history.replaceState(
       null,
       "",
@@ -193,8 +190,7 @@ export function DashboardView({
             aria-label="Date range"
             className={cn(segmentedClassName, "w-full sm:w-72")}
             onValueChange={(value) => {
-              const next = RANGES.find((item) => item.value === value);
-              if (next) changeRange(next.value);
+              if (value) changeRange(toRange(value));
             }}
           >
             {RANGES.map(({ value, label }) => (
@@ -221,7 +217,7 @@ export function DashboardView({
     );
   }
 
-  if (overview.error) {
+  if (overview.error && !data) {
     return (
       <>
         {header}
@@ -253,9 +249,9 @@ export function DashboardView({
     return (
       <>
         {header}
-        <SetupChecklist setup={data.setup} />
+        <SetupChecklist setup={data.setup} role={data.role} />
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-          <ConnectorsCard connectors={data.connectors} />
+          <ConnectorsCard connectors={data.connectors} role={data.role} />
           <MemoryCard memory={data.memory} />
         </div>
       </>
@@ -274,6 +270,7 @@ export function DashboardView({
         {showSetup && (
           <SetupChecklist
             setup={data.setup}
+            role={data.role}
             onDismiss={() => hideSetup(workspaceId)}
           />
         )}
@@ -299,7 +296,7 @@ export function DashboardView({
               other={data.otherTriggers}
             />
           </div>
-          <ConnectorsCard connectors={data.connectors} />
+          <ConnectorsCard connectors={data.connectors} role={data.role} />
         </div>
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
           <div className="min-w-0 lg:col-span-2">

@@ -23,6 +23,11 @@ export const ROLE_DETAILS: Record<
   },
 };
 
+export function roleWithArticle(role: WorkspaceRole) {
+  const { label } = ROLE_DETAILS[role];
+  return `${/^[aeiou]/i.test(label) ? "an" : "a"} ${label}`;
+}
+
 export function toWorkspaceRole(
   role: string | null | undefined,
 ): WorkspaceRole {

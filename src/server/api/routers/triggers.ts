@@ -17,9 +17,9 @@ import {
 } from "@/lib/triggers";
 import { canManageTriggers } from "@/lib/workspace";
 import { createTRPCRouter, privateProcedure } from "@/server/api/trpc";
-import { getWorkspaceRole } from "@/server/connectors";
 import { db } from "@/server/db";
 import { listTriggers } from "@/server/triggers";
+import { getWorkspaceRole } from "@/server/workspace";
 
 const workspaceId = z.string().min(1);
 const keyInput = z.object({ workspaceId, key: z.string().min(1) });

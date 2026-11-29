@@ -44,7 +44,11 @@ export function DisconnectConnectorDialog({
           description: `We deleted the stored tokens but couldn't confirm ${name} revoked access. You can remove Clandestine in ${accessSettings}.`,
         });
       }
-      await utils.connectors.list.invalidate();
+      await Promise.all([
+        utils.connectors.list.invalidate(),
+        utils.triggers.list.invalidate(),
+        utils.dashboard.invalidate(),
+      ]);
     },
     onError: (error) =>
       toast.error(getErrorMessage(error, `Couldn't disconnect ${name}.`)),

@@ -20,21 +20,15 @@ import {
   SidebarMenuItem,
   useSidebar,
 } from "@/components/ui/sidebar";
+import { useSignOut } from "@/hooks/use-sign-out";
 import { authClient } from "@/lib/auth-client";
-import { useRouter } from "next/navigation";
-import { Label } from "@/components/ui/label";
 
 export const NavUser = () => {
   const { isMobile } = useSidebar();
-  const router = useRouter();
   const { resolvedTheme, setTheme } = useTheme();
 
   const { data: session } = authClient.useSession();
-
-  const handleSignOut = async () => {
-    await authClient.signOut();
-    router.push("/signin");
-  };
+  const signOut = useSignOut();
 
   const toggleTheme = () => {
     setTheme(resolvedTheme === "dark" ? "light" : "dark");
@@ -98,25 +92,26 @@ export const NavUser = () => {
               </div>
             </DropdownMenuLabel>
             <DropdownMenuSeparator />
-            <DropdownMenuItem onClick={handleSignOut}>
+            <DropdownMenuItem onClick={signOut}>
               <LogOut />
               Log out
             </DropdownMenuItem>
             <DropdownMenuSeparator />
-            <DropdownMenuItem onClick={(e) => e.preventDefault()}>
+            <DropdownMenuItem
+              onSelect={(event) => {
+                event.preventDefault();
+                toggleTheme();
+              }}
+            >
               <div className="flex w-full items-center justify-between gap-2">
-                <div className="flex items-center gap-2">
-                  <Label htmlFor="theme-toggle" className="cursor-pointer">
-                    Theme
-                  </Label>
-                </div>
+                <span>Theme</span>
                 <div className="flex items-center gap-2">
                   <Sun className="text-muted-foreground size-4" />
                   <Switch
-                    id="theme-toggle"
                     checked={resolvedTheme === "dark"}
-                    onCheckedChange={toggleTheme}
-                    aria-label="Toggle theme"
+                    tabIndex={-1}
+                    aria-hidden
+                    className="pointer-events-none"
                   />
                   <Moon className="text-muted-foreground size-4" />
                 </div>

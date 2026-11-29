@@ -133,7 +133,11 @@ const claudeCode: AgentRunner = {
       events.find((event) => event.session_id)?.session_id ??
       null;
     const failed =
-      !result || result.is_error === true || result.subtype !== "success";
+      exit.exitCode !== 0 ||
+      !result ||
+      result.is_error === true ||
+      result.subtype !== "success" ||
+      !text(result.result);
 
     return {
       result: failed ? null : text(result.result),

@@ -29,7 +29,7 @@ import { Spinner } from "@/components/ui/spinner";
 import { PROVIDER_METHODS } from "@/lib/providers";
 import { cn } from "@/lib/utils";
 
-import { ProviderTile } from "./provider-tile";
+import { IconTile } from "../../_components/icon-tile";
 import type { Provider } from "./types";
 
 export type ProviderAction =
@@ -60,7 +60,9 @@ function summarize({ method, settings }: Provider) {
     .filter((field) => field.summary && settings[field.name])
     .map(({ name: key }) => {
       const value = settings[key] ?? "";
-      return URL.canParse(value) ? new URL(value).host : value;
+      return /^https?:\/\//.test(value) && URL.canParse(value)
+        ? new URL(value).host
+        : value;
     });
 
   return [name, ...details].join(" · ");
@@ -177,9 +179,9 @@ export function ProviderRow({
 
   return (
     <li className="flex items-center gap-3 px-4 py-3">
-      <ProviderTile>
+      <IconTile>
         <Icon strokeWidth={1.75} />
-      </ProviderTile>
+      </IconTile>
       <div className="min-w-0 flex-1">
         <div className="flex h-5 items-center gap-2">
           <p className="truncate text-sm font-medium">{provider.name}</p>

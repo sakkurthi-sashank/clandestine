@@ -21,7 +21,7 @@ export function SuccessState({
           initial={{ scale: 0.5, opacity: 0 }}
           animate={{ scale: 1, opacity: 1 }}
           transition={{ type: "spring", duration: 0.5, bounce: 0.4 }}
-          className="bg-primary/10 text-primary flex size-16 items-center justify-center rounded-full"
+          className="bg-primary/10 text-primary dark:text-chart-2 flex size-16 items-center justify-center rounded-full"
         >
           <svg
             viewBox="0 0 24 24"

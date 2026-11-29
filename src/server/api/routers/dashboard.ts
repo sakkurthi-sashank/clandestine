@@ -4,8 +4,8 @@ import { z } from "zod";
 import { env } from "@/env";
 import { CONNECTOR_IDS, connectorIdSchema } from "@/lib/connectors";
 import { createTRPCRouter, privateProcedure } from "@/server/api/trpc";
-import { getWorkspaceRole } from "@/server/connectors";
 import { listTriggers } from "@/server/triggers";
+import { getWorkspaceRole } from "@/server/workspace";
 
 import { sessionSelect, toSession } from "./sessions";
 
@@ -73,14 +73,20 @@ export const dashboardRouter = createTRPCRouter({
       const tz = toTimeZone(input.timeZone);
 
       const [bounds] = await ctx.db.$queryRaw<
-        { start: Date; previousStart: Date; firstDay: string }[]
+        {
+          start: Date;
+          previousStart: Date;
+          previousEnd: Date;
+          firstDay: string;
+        }[]
       >`
         SELECT
           ((date_trunc('day', now() AT TIME ZONE ${tz}) - make_interval(days => ${days - 1}::int)) AT TIME ZONE ${tz}) AT TIME ZONE 'UTC' AS "start",
           ((date_trunc('day', now() AT TIME ZONE ${tz}) - make_interval(days => ${days * 2 - 1}::int)) AT TIME ZONE ${tz}) AT TIME ZONE 'UTC' AS "previousStart",
+          (now() - make_interval(days => ${days}::int)) AT TIME ZONE 'UTC' AS "previousEnd",
           to_char(date_trunc('day', now() AT TIME ZONE ${tz}) - make_interval(days => ${days - 1}::int), 'YYYY-MM-DD') AS "firstDay"`;
       if (!bounds) throw new Error("Couldn't work out the date range");
-      const { start, previousStart, firstDay } = bounds;
+      const { start, previousStart, previousEnd, firstDay } = bounds;
 
       const [
         daily,
@@ -119,6 +125,7 @@ export const dashboardRouter = createTRPCRouter({
                    FILTER (WHERE "status" = 'SUCCEEDED' AND "finished_at" IS NOT NULL))::float8 AS "medianSeconds"
           FROM "agent_session"
           WHERE "workspace_id" = ${workspaceId} AND "created_at" >= ${previousStart}
+            AND ("created_at" >= ${start} OR "created_at" < ${previousEnd})
           GROUP BY 1`,
         ctx.db.$queryRaw<
           {
@@ -214,6 +221,7 @@ export const dashboardRouter = createTRPCRouter({
 
       return {
         workspaceId,
+        role,
         range: { days, start },
         current: totals.find((row) => row.current) ?? EMPTY_TOTALS,
         previous: totals.find((row) => !row.current) ?? EMPTY_TOTALS,

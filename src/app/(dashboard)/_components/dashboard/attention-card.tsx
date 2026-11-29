@@ -11,6 +11,7 @@ import Link from "next/link";
 
 import { CONNECTORS } from "@/lib/connectors";
 import { cn } from "@/lib/utils";
+import { canManageConnectors, canManageProviders } from "@/lib/workspace";
 
 import { DashboardCard } from "./dashboard-card";
 import type { Overview } from "./types";
@@ -26,15 +27,17 @@ type Item = {
 };
 
 function attentionItems(overview: Overview): Item[] {
-  const { setup, failures, memory } = overview;
+  const { setup, failures, memory, role } = overview;
   return [
     ...setup.expired.map((connector) => ({
       key: `expired-${connector}`,
       icon: CableIcon,
       title: `${CONNECTORS[connector].name} needs reconnecting`,
       detail: "Its access expired, so its triggers can't run.",
-      href: "/connectors",
-      action: "Reconnect",
+      ...(canManageConnectors(role) && {
+        href: "/connectors",
+        action: "Reconnect",
+      }),
       tone: "bad" as const,
     })),
     ...(setup.sandboxesReady
@@ -56,8 +59,10 @@ function attentionItems(overview: Overview): Item[] {
             icon: CpuIcon,
             title: "No provider for the agents",
             detail: "Sessions fail until there's an account to run them with.",
-            href: "/providers",
-            action: "Add one",
+            ...(canManageProviders(role) && {
+              href: "/providers",
+              action: "Add one",
+            }),
             tone: "bad" as const,
           },
         ]),

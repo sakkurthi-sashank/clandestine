@@ -49,7 +49,11 @@ function AddProviderFlow({
     onSuccess: async (provider) => {
       onAdded();
       notifyProviderSaved(provider, "added");
-      await utils.providers.list.invalidate();
+      await Promise.all([
+        utils.providers.list.invalidate(),
+        utils.triggers.list.invalidate(),
+        utils.dashboard.invalidate(),
+      ]);
     },
   });
 

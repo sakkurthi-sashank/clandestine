@@ -1,7 +1,7 @@
 import { TRPCError } from "@trpc/server";
 import { z } from "zod";
 
-import { auth } from "@/lib/auth";
+import { auth, sendInvitationEmail } from "@/lib/auth";
 import {
   createWorkspaceSchema,
   inviteMembersSchema,
@@ -109,10 +109,14 @@ const invitationsRouter = createTRPCRouter({
     .mutation(async ({ ctx, input }) => {
       const invited: string[] = [];
       const failed: { email: string; message: string }[] = [];
+      const workspace = await ctx.db.organization.findUnique({
+        where: { id: input.workspaceId },
+        select: { name: true },
+      });
 
       for (const email of new Set(input.emails)) {
         try {
-          await callAuth(() =>
+          const invitation = await callAuth(() =>
             auth.api.createInvitation({
               headers: ctx.headers,
               body: {
@@ -122,6 +126,22 @@ const invitationsRouter = createTRPCRouter({
               },
             }),
           );
+          try {
+            await sendInvitationEmail({
+              ...invitation,
+              workspace: workspace?.name ?? "a workspace",
+              inviter: ctx.session.user,
+            });
+          } catch {
+            await callAuth(() =>
+              auth.api.cancelInvitation({
+                headers: ctx.headers,
+                body: { invitationId: invitation.id },
+              }),
+            ).catch(() => undefined);
+            failed.push({ email, message: "Couldn't send the email." });
+            continue;
+          }
           invited.push(email);
         } catch (error) {
           failed.push({
@@ -146,7 +166,11 @@ const invitationsRouter = createTRPCRouter({
           organizationId: input.workspaceId,
           status: "pending",
         },
-        select: { email: true, role: true },
+        select: {
+          email: true,
+          role: true,
+          organization: { select: { name: true } },
+        },
       });
 
       if (!invitation) {
@@ -156,7 +180,7 @@ const invitationsRouter = createTRPCRouter({
         });
       }
 
-      await callAuth(() =>
+      const sent = await callAuth(() =>
         auth.api.createInvitation({
           headers: ctx.headers,
           body: {
@@ -167,6 +191,25 @@ const invitationsRouter = createTRPCRouter({
           },
         }),
       );
+      if (sent.id !== input.invitationId) {
+        await callAuth(() =>
+          auth.api.cancelInvitation({
+            headers: ctx.headers,
+            body: { invitationId: input.invitationId },
+          }),
+        );
+      }
+
+      await sendInvitationEmail({
+        ...sent,
+        workspace: invitation.organization.name,
+        inviter: ctx.session.user,
+      }).catch(() => {
+        throw new TRPCError({
+          code: "BAD_GATEWAY",
+          message: "Couldn't send the email. Please try again.",
+        });
+      });
     }),
 
   cancel: privateProcedure

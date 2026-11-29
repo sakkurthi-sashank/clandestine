@@ -37,8 +37,10 @@ export function DeleteMemoryDialog({
       await utils.memory.list.invalidate();
       await utils.dashboard.invalidate();
     },
-    onError: (error) =>
-      toast.error(getErrorMessage(error, "Couldn't delete the memory.")),
+    onError: (error) => {
+      toast.error(getErrorMessage(error, "Couldn't delete the memory."));
+      void utils.memory.list.invalidate();
+    },
   });
 
   return (

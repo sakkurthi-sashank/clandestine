@@ -12,6 +12,7 @@ import {
   FieldLabel,
 } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import { useEnterWorkspace } from "@/hooks/use-enter-workspace";
 import { getErrorMessage } from "@/lib/errors";
 import {
   WORKSPACE_NAME_MAX_LENGTH,
@@ -27,15 +28,15 @@ export function CreateWorkspaceForm({
   onCreated: (workspace: { id: string | null; name: string }) => void;
   actions?: React.ReactNode;
 }) {
-  const utils = api.useUtils();
   const form = useForm<CreateWorkspaceInput>({
     resolver: zodResolver(createWorkspaceSchema),
     defaultValues: { name: "" },
   });
 
+  const enterWorkspace = useEnterWorkspace();
   const createWorkspace = api.workspace.create.useMutation({
     onSuccess: async ({ id }, { name }) => {
-      await utils.invalidate();
+      await enterWorkspace();
       onCreated({ id, name });
     },
     onError: (error) =>

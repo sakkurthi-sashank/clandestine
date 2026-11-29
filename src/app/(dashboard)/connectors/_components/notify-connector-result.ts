@@ -14,6 +14,7 @@ const MESSAGES: Record<
   requested: "An organization owner needs to approve the install first.",
   expired: "The request expired. Try connecting again.",
   forbidden: "Only workspace owners and admins can connect apps.",
+  taken: "That account is already connected to another workspace.",
   failed: "Something went wrong. Try connecting again.",
 };
 

@@ -43,8 +43,3 @@ export const SESSION_STATUSES: Record<
 export function isActive({ status }: Pick<SessionSummary, "status">) {
   return status === "QUEUED" || status === "RUNNING";
 }
-
-export function formatCost(costUsd: number | null) {
-  if (costUsd === null) return null;
-  return costUsd < 0.01 ? "<$0.01" : `$${costUsd.toFixed(2)}`;
-}

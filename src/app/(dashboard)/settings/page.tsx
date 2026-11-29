@@ -3,15 +3,24 @@
 import { canUpdateWorkspace } from "@/lib/workspace";
 import { api } from "@/trpc/react";
 
+import { QueryError } from "../_components/query-error";
 import { DangerZone } from "./_components/danger-zone";
 import { SettingsSkeleton } from "./_components/settings-skeleton";
 import { WorkspaceNameForm } from "./_components/workspace-name-form";
 
 export default function GeneralSettingsPage() {
-  const { data, isPending } = api.workspace.current.useQuery();
+  const workspace = api.workspace.current.useQuery();
+  const { data, isPending } = workspace;
 
   if (isPending) return <SettingsSkeleton rows={1} />;
-  if (!data) return null;
+  if (!data) {
+    return workspace.error ? (
+      <QueryError
+        query={workspace}
+        message="Couldn't load workspace settings."
+      />
+    ) : null;
+  }
 
   return (
     <>

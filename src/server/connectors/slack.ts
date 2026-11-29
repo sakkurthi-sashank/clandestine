@@ -31,6 +31,8 @@ const webhookSchema = z.object({
       ts: z.string().optional(),
       thread_ts: z.string().optional(),
       text: z.string().optional(),
+      bot_id: z.string().optional(),
+      user_team: z.string().optional(),
       tokens: z.object({ bot: z.array(z.string()).optional() }).optional(),
     })
     .optional(),
@@ -42,7 +44,13 @@ const replyToSchema = z.object({
   threadTs: z.string(),
 });
 
-type Mention = { team: string; channel: string; ts: string; threadTs: string };
+type Mention = {
+  team: string;
+  channel: string;
+  ts: string;
+  threadTs: string;
+  trusted: boolean;
+};
 
 const ENTITIES: Record<string, string> = { amp: "&", lt: "<", gt: ">" };
 
@@ -81,7 +89,7 @@ function truncate(text: string, length: number) {
 
 async function getTrigger(
   accessToken: string,
-  { team, channel, ts, threadTs }: Mention,
+  { team, channel, ts, threadTs, trusted }: Mention,
   text: string,
 ): Promise<IncomingTrigger> {
   const info = await slackClient(accessToken)
@@ -102,7 +110,7 @@ async function getTrigger(
     },
     actor: null,
     summary: "Clandestine was mentioned",
-    trusted: true,
+    trusted,
     continues: true,
     values: { channel: name ?? channel, message: text },
     request: text,
@@ -160,6 +168,7 @@ export const slack: OAuthConnector = {
 
     if (
       !timestamp ||
+      !Number.isFinite(Number(timestamp)) ||
       Math.abs(Date.now() / 1000 - Number(timestamp)) > WEBHOOK_MAX_AGE_SECONDS
     ) {
       return null;
@@ -186,15 +195,15 @@ export const slack: OAuthConnector = {
     }
 
     const mention: Mention | null =
-      event?.type === "app_mention" &&
-      event.channel &&
-      event.ts &&
-      !request.headers.has("x-slack-retry-num")
+      event?.type === "app_mention" && event.channel && event.ts
         ? {
             team: team_id ?? "",
             channel: event.channel,
             ts: event.ts,
             threadTs: event.thread_ts ?? event.ts,
+            trusted:
+              !event.bot_id &&
+              (!event.user_team || event.user_team === team_id),
           }
         : null;
     const text = formatText(event?.text ?? "", authorizations?.[0]?.user_id);

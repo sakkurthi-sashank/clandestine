@@ -1,5 +1,6 @@
 "use client";
 
+import { useQueryClient } from "@tanstack/react-query";
 import { MailCheckIcon, MailIcon } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -14,7 +15,7 @@ import { WorkspaceAvatar } from "@/components/workspace-avatar";
 import { env } from "@/env";
 import { authClient } from "@/lib/auth-client";
 import { getErrorMessage } from "@/lib/errors";
-import { ROLE_DETAILS } from "@/lib/workspace";
+import { roleWithArticle } from "@/lib/workspace";
 import { api } from "@/trpc/react";
 
 const UNAVAILABLE = {
@@ -60,8 +61,6 @@ function Heading({
 }
 
 export function AcceptInvite({ invitationId }: { invitationId: string }) {
-  const router = useRouter();
-  const utils = api.useUtils();
   const session = authClient.useSession();
   const invitation = api.invitation.get.useQuery({ id: invitationId });
   const [declined, setDeclined] = useState(false);
@@ -70,12 +69,14 @@ export function AcceptInvite({ invitationId }: { invitationId: string }) {
   const [error, setError] = useState<string | null>(null);
 
   const callbackURL = `${env.NEXT_PUBLIC_BASE_URL}/invite/${invitationId}`;
+  const queryClient = useQueryClient();
+  const router = useRouter();
 
   const accept = api.invitation.accept.useMutation({
-    onSuccess: async () => {
-      await utils.invalidate();
-      toast.success(`You joined ${invitation.data?.workspace.name}`);
+    onSuccess: () => {
+      queryClient.removeQueries({ type: "inactive" });
       router.push("/");
+      toast.success(`You joined ${invitation.data?.workspace.name}`);
     },
     onError: (error) =>
       setError(getErrorMessage(error, "Couldn't accept the invitation.")),
@@ -121,7 +122,6 @@ export function AcceptInvite({ invitationId }: { invitationId: string }) {
     );
   }
 
-  const roleLabel = ROLE_DETAILS[data.role].label;
   const header = (
     <div className="flex flex-col gap-5">
       <WorkspaceAvatar
@@ -134,7 +134,7 @@ export function AcceptInvite({ invitationId }: { invitationId: string }) {
         description={
           <>
             {data.inviterName} invited you to join as{" "}
-            {roleLabel === "Admin" ? "an" : "a"} {roleLabel.toLowerCase()}.
+            {roleWithArticle(data.role).toLowerCase()}.
           </>
         }
       />

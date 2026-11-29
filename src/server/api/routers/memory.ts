@@ -11,8 +11,9 @@ import {
   sameMemory,
 } from "@/lib/memory";
 import { createTRPCRouter, privateProcedure } from "@/server/api/trpc";
-import { getWorkspaceRole } from "@/server/connectors";
 import { db } from "@/server/db";
+import { duplicateScope } from "@/server/memory";
+import { getWorkspaceRole } from "@/server/workspace";
 
 const workspaceId = z.string().min(1);
 const memoryInput = z.object({ workspaceId, id: z.string().min(1) });
@@ -64,12 +65,14 @@ async function assertMember(workspaceId: string, userId: string) {
 async function assertUnique(
   workspaceId: string,
   content: string,
+  repository: string | null,
   excludeId?: string,
 ) {
   const memories = await db.memory.findMany({
     where: {
       workspaceId,
       status: "ACTIVE",
+      ...duplicateScope(repository),
       id: excludeId ? { not: excludeId } : undefined,
     },
     select: { content: true },
@@ -112,7 +115,11 @@ export const memoryRouter = createTRPCRouter({
     .input(z.object({ workspaceId, values: memoryInputSchema }))
     .mutation(async ({ ctx, input }) => {
       await assertMember(input.workspaceId, ctx.session.user.id);
-      await assertUnique(input.workspaceId, input.values.content);
+      await assertUnique(
+        input.workspaceId,
+        input.values.content,
+        input.values.repository || null,
+      );
 
       await ctx.db.memory.create({
         data: {
@@ -130,7 +137,12 @@ export const memoryRouter = createTRPCRouter({
     .input(memoryInput.extend({ values: memoryInputSchema }))
     .mutation(async ({ ctx, input }) => {
       await assertMember(input.workspaceId, ctx.session.user.id);
-      await assertUnique(input.workspaceId, input.values.content, input.id);
+      await assertUnique(
+        input.workspaceId,
+        input.values.content,
+        input.values.repository || null,
+        input.id,
+      );
 
       const { count } = await ctx.db.memory.updateMany({
         where: { id: input.id, workspaceId: input.workspaceId },
@@ -147,17 +159,28 @@ export const memoryRouter = createTRPCRouter({
     .mutation(async ({ ctx, input }) => {
       await assertMember(input.workspaceId, ctx.session.user.id);
 
+      const where = {
+        id: input.id,
+        workspaceId: input.workspaceId,
+        status: "SUGGESTED" as const,
+      };
       const memory = await ctx.db.memory.findFirst({
-        where: { id: input.id, workspaceId: input.workspaceId },
-        select: { content: true },
+        where,
+        select: { content: true, repository: true },
       });
       if (!memory) notFound();
-      await assertUnique(input.workspaceId, memory.content, input.id);
+      await assertUnique(
+        input.workspaceId,
+        memory.content,
+        memory.repository,
+        input.id,
+      );
 
-      await ctx.db.memory.update({
-        where: { id: input.id },
+      const { count } = await ctx.db.memory.updateMany({
+        where,
         data: { status: "ACTIVE", createdById: ctx.session.user.id },
       });
+      if (!count) notFound();
     }),
 
   delete: privateProcedure

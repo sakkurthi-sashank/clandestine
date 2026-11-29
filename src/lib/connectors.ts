@@ -140,6 +140,7 @@ export const connectorCallbackSchema = z.object({
     "requested",
     "expired",
     "forbidden",
+    "taken",
     "failed",
   ]),
 });

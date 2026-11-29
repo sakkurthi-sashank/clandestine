@@ -25,26 +25,19 @@ import {
 import { getErrorMessage } from "@/lib/errors";
 import {
   ROLE_DETAILS,
+  roleWithArticle,
   assignableRoles,
   canChangeRole,
   canLeaveWorkspace,
   canRemoveMember,
 } from "@/lib/workspace";
 import { api } from "@/trpc/react";
+import { getInitials } from "@/lib/utils";
 
 import { LeaveWorkspaceDialog } from "./leave-workspace-dialog";
 import { RolePicker } from "./role-picker";
 import { SettingsCard } from "./settings-section";
 import type { CurrentWorkspace, WorkspaceMember } from "./types";
-
-function initials(name: string) {
-  return name
-    .split(/\s+/)
-    .map((part) => part.charAt(0))
-    .slice(0, 2)
-    .join("")
-    .toUpperCase();
-}
 
 type PendingAction =
   { type: "remove"; member: WorkspaceMember } | { type: "leave" };
@@ -67,7 +60,7 @@ export function MembersList({
       const member = data.members.find(({ id }) => id === memberId);
       await utils.workspace.current.invalidate();
       toast.success(
-        `${member?.name ?? "Member"} is now ${role === "admin" ? "an" : "a"} ${ROLE_DETAILS[role].label}`,
+        `${member?.name ?? "Member"} is now ${roleWithArticle(role)}`,
       );
     },
     onError: (error) =>
@@ -118,7 +111,7 @@ export function MembersList({
                   {member.image && (
                     <AvatarImage src={member.image} alt={member.name} />
                   )}
-                  <AvatarFallback>{initials(member.name)}</AvatarFallback>
+                  <AvatarFallback>{getInitials(member.name)}</AvatarFallback>
                 </Avatar>
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-sm font-medium">

@@ -1,6 +1,6 @@
 import { cn } from "@/lib/utils";
 
-export function ProviderTile({
+export function IconTile({
   className,
   ...props
 }: React.ComponentProps<"span">) {

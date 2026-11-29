@@ -1,5 +1,6 @@
 "use client";
 
+import { ThemeProvider } from "@/components/theme-provider";
 import { fontClassName } from "@/lib/fonts";
 import ErrorPage from "./error";
 
@@ -10,9 +11,16 @@ export default function GlobalError(props: {
   reset: () => void;
 }) {
   return (
-    <html lang="en" className={fontClassName}>
+    <html lang="en" className={fontClassName} suppressHydrationWarning>
       <body>
-        <ErrorPage {...props} />
+        <ThemeProvider
+          attribute="class"
+          defaultTheme="dark"
+          enableSystem
+          disableTransitionOnChange
+        >
+          <ErrorPage {...props} />
+        </ThemeProvider>
       </body>
     </html>
   );

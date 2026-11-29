@@ -75,6 +75,7 @@ export function EmailTagsInput({
           <span className="truncate">{email}</span>
           <button
             type="button"
+            disabled={disabled}
             aria-label={`Remove ${email}`}
             className="hover:bg-foreground/10 flex size-4 cursor-pointer items-center justify-center rounded-sm"
             onClick={(event) => {

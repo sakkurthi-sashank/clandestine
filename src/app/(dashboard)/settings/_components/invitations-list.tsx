@@ -49,10 +49,14 @@ export function InvitationsList({ data }: { data: CurrentWorkspace }) {
   });
 
   const copyLink = async (invitationId: string) => {
-    await navigator.clipboard.writeText(
-      `${window.location.origin}/invite/${invitationId}`,
-    );
-    toast.success("Invite link copied");
+    try {
+      await navigator.clipboard.writeText(
+        `${window.location.origin}/invite/${invitationId}`,
+      );
+      toast.success("Invite link copied");
+    } catch {
+      toast.error("Couldn't copy the link.");
+    }
   };
 
   if (data.invitations.length === 0) return null;

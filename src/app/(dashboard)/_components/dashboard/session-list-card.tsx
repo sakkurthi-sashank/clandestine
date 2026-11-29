@@ -33,6 +33,7 @@ export function SessionListCard({
               key={session.id}
               session={session}
               now={now}
+              withDate
               href={`/sessions?session=${session.id}`}
             />
           ))}

@@ -13,7 +13,7 @@ export function Sparkline({
 }) {
   if (values.length < 2 || values.every((value) => value === 0)) return null;
 
-  const max = Math.max(...values, 1);
+  const max = Math.max(...values);
   const step = (WIDTH - INSET * 2) / (values.length - 1);
   const points = values.map((value, index) => ({
     x: INSET + index * step,

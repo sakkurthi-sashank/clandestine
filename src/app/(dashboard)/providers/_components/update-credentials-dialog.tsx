@@ -29,7 +29,10 @@ function UpdateCredentialsForm({
     onSuccess: async (result) => {
       onUpdated();
       notifyProviderSaved(result, "updated");
-      await utils.providers.list.invalidate();
+      await Promise.all([
+        utils.providers.list.invalidate(),
+        utils.triggers.list.invalidate(),
+      ]);
     },
   });
 

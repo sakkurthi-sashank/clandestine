@@ -2,12 +2,8 @@ import { formatDistanceToNowStrict } from "date-fns";
 import Link from "next/link";
 
 import { DashboardCard } from "./dashboard-card";
-import {
-  formatCount,
-  formatCurrency,
-  formatPercent,
-  successRate,
-} from "./format";
+import { formatCount, formatCurrency, formatPercent } from "@/lib/format";
+import { successRate } from "./success-rate";
 import type { Overview } from "./types";
 
 export function TriggerTable({
@@ -60,13 +56,10 @@ export function TriggerTable({
                     key={trigger.key}
                     className="hover:bg-accent/40 transition-colors duration-150"
                   >
-                    <th
-                      scope="row"
-                      className="h-10 max-w-48 truncate px-4 text-left font-medium"
-                    >
+                    <th scope="row" className="h-10 px-4 text-left font-medium">
                       <Link
                         href={`/triggers/${trigger.key}`}
-                        className="focus-visible:ring-ring/50 rounded-sm underline-offset-4 outline-none hover:underline focus-visible:ring-3"
+                        className="focus-visible:ring-ring/50 block max-w-48 truncate rounded-sm underline-offset-4 outline-none hover:underline focus-visible:ring-3"
                       >
                         {trigger.name}
                       </Link>

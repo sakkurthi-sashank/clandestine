@@ -34,7 +34,7 @@ import { CONNECTORS, type Connector, type ConnectorId } from "@/lib/connectors";
 import { cn } from "@/lib/utils";
 import { api } from "@/trpc/react";
 
-import { ConnectorTile } from "./connector-tile";
+import { IconTile } from "../../_components/icon-tile";
 import { DisconnectConnectorDialog } from "./disconnect-connector-dialog";
 import { notifyConnectorResult } from "./notify-connector-result";
 import type { ConnectorConnection } from "./types";
@@ -51,9 +51,9 @@ function ConnectionDiagram({
 
   return (
     <div aria-hidden className="flex items-center">
-      <ConnectorTile>
+      <IconTile className="size-10 [&_svg]:size-5">
         <BrandMark />
-      </ConnectorTile>
+      </IconTile>
       <div className="relative flex w-12 items-center justify-center">
         <span
           className={cn(
@@ -67,9 +67,9 @@ function ConnectionDiagram({
           </span>
         )}
       </div>
-      <ConnectorTile>
+      <IconTile className="size-10 [&_svg]:size-5">
         <Icon />
-      </ConnectorTile>
+      </IconTile>
     </div>
   );
 }
@@ -193,7 +193,11 @@ export function ConnectorDialog({
 
   const popup = useConnectorPopup(id, async (result, initiated) => {
     if (initiated) notifyConnectorResult(result);
-    await utils.connectors.list.invalidate();
+    await Promise.all([
+      utils.connectors.list.invalidate(),
+      utils.triggers.list.invalidate(),
+      utils.dashboard.invalidate(),
+    ]);
     if (initiated && result.status === "connected") onOpenChange(true);
   });
 

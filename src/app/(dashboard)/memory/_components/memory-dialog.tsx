@@ -74,10 +74,12 @@ export function MemoryDialog({
       utils.dashboard.invalidate(),
     ]);
   };
-  const onError = (error: unknown) =>
+  const onError = (error: unknown) => {
     form.setError("root", {
       message: getErrorMessage(error, "Couldn't save the memory."),
     });
+    void utils.memory.list.invalidate();
+  };
   const create = api.memory.create.useMutation({
     onSuccess: async () => {
       onCreated();

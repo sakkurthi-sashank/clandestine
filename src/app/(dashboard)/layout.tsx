@@ -26,7 +26,7 @@ export default function MainLayout({
 
   useEffect(() => {
     if (!isPending && !session?.user) {
-      router.push("/signin");
+      router.replace("/signin");
     }
   }, [isPending, session, router]);
 

@@ -14,7 +14,6 @@ import {
   type ConnectorId,
   connectorIdSchema,
 } from "@/lib/connectors";
-import { toWorkspaceRole } from "@/lib/workspace";
 import { recordActivity } from "@/server/activity";
 import { decryptSecret, encryptSecret } from "@/server/crypto";
 import { db } from "@/server/db";
@@ -36,7 +35,7 @@ export const AVAILABLE_CONNECTORS = Object.keys(
   OAUTH_CONNECTORS,
 ) as ConnectorId[];
 
-const STATE_COOKIE = "connector_oauth_state";
+const stateCookie = (connector: string) => `connector_oauth_state_${connector}`;
 const STATE_COOKIE_PATH = "/api/connectors";
 const STATE_SALT = "connector-oauth-state";
 const STATE_MAX_AGE_SECONDS = 10 * 60;
@@ -65,14 +64,6 @@ export function getOAuthConnector(id: string) {
   return parsed.success ? OAUTH_CONNECTORS[parsed.data] : undefined;
 }
 
-export async function getWorkspaceRole(workspaceId: string, userId: string) {
-  const member = await db.member.findFirst({
-    where: { organizationId: workspaceId, userId },
-    select: { role: true },
-  });
-  return member ? toWorkspaceRole(member.role) : null;
-}
-
 function getRedirectURI(id: ConnectorId) {
   return `${env.NEXT_PUBLIC_BASE_URL}/api/connectors/${id}/callback`;
 }
@@ -99,7 +90,10 @@ export function returnToConnectors(
     `<!doctype html><meta name="color-scheme" content="light dark"><title>Connecting…</title><script>${script}</script>`,
     { headers: { "content-type": "text/html; charset=utf-8" } },
   );
-  response.cookies.delete({ name: STATE_COOKIE, path: STATE_COOKIE_PATH });
+  response.cookies.delete({
+    name: stateCookie(connector),
+    path: STATE_COOKIE_PATH,
+  });
   return response;
 }
 
@@ -126,7 +120,7 @@ export async function startAuthorization(
 
   const response = NextResponse.redirect(url);
   response.cookies.set(
-    STATE_COOKIE,
+    stateCookie(connector.id),
     await symmetricEncodeJWT(
       payload,
       env.BETTER_AUTH_SECRET,
@@ -150,7 +144,7 @@ export async function readAuthorizationState(
 ) {
   const state = request.nextUrl.searchParams.get("state");
   const stored = await symmetricDecodeJWT<AuthorizationState>(
-    request.cookies.get(STATE_COOKIE)?.value ?? "",
+    request.cookies.get(stateCookie(connector.id))?.value ?? "",
     env.BETTER_AUTH_SECRET,
     STATE_SALT,
   );
@@ -175,7 +169,7 @@ export async function completeAuthorization(
     userId,
   }: AuthorizationState & { code: string },
   callback: URLSearchParams,
-) {
+): Promise<ConnectorCallbackStatus> {
   const tokens = await connector.exchangeCode({
     code,
     codeVerifier,
@@ -188,6 +182,16 @@ export async function completeAuthorization(
   }
 
   const account = await connector.getAccount(tokens.accessToken, callback);
+
+  const taken = await db.connection.count({
+    where: {
+      connector: connector.id,
+      externalAccountId: account.id,
+      workspaceId: { not: workspaceId },
+      status: "ACTIVE",
+    },
+  });
+  if (taken) return "taken";
 
   const data = {
     externalAccountId: account.id,
@@ -214,6 +218,7 @@ export async function completeAuthorization(
     create: { workspaceId, connector: connector.id, ...data },
     update: data,
   });
+  return "connected";
 }
 
 export async function revokeTokens(id: string, connection: StoredConnection) {

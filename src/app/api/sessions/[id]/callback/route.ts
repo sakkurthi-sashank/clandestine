@@ -18,6 +18,6 @@ export async function POST(
     return new Response(null, { status: 401 });
   }
 
-  after(() => finishTurn(id));
+  after(() => finishTurn(id, session.turns));
   return new Response(null, { status: 202 });
 }

@@ -1,3 +1,4 @@
+import { CONNECTORS } from "@/lib/connectors";
 import { parseMemoryCommand } from "@/lib/memory";
 import { getEvent } from "@/lib/triggers";
 import { type ActivityInput, recordActivity } from "@/server/activity";
@@ -78,18 +79,22 @@ export async function dispatchTrigger({
     }
   };
 
-  if (incoming.stop) {
-    const session = await findLatestSession(workspaceId, incoming.subject.key);
-    if (session) await cancelSession(session.id, "Stopped.");
+  const { direct } = getEvent(incoming.event);
+  if ((direct || incoming.stop) && !incoming.trusted) {
+    const reason =
+      connector.id === "github"
+        ? "doesn't have write access"
+        : `isn't part of your ${CONNECTORS[connector.id].name} workspace`;
+    await note({
+      title: "Skipped",
+      summary: `${incoming.actor?.name ?? "This person"} ${reason}, so Clandestine didn't respond`,
+    });
     return;
   }
 
-  const { direct } = getEvent(incoming.event);
-  if (direct && !incoming.trusted) {
-    await note({
-      title: "Skipped",
-      summary: `${incoming.actor?.name ?? "This person"} doesn't have write access, so Clandestine didn't respond`,
-    });
+  if (incoming.stop) {
+    const session = await findLatestSession(workspaceId, incoming.subject.key);
+    if (session) await cancelSession(session.id, "Stopped.");
     return;
   }
 

@@ -7,11 +7,7 @@ import { getAuthError } from "@/lib/auth-errors";
 export default async function AuthErrorPage({
   searchParams,
 }: {
-  searchParams: Promise<{
-    error?: string;
-    error_description?: string;
-    state?: string;
-  }>;
+  searchParams: Promise<{ error?: string; state?: string }>;
 }) {
   const params = await searchParams;
 

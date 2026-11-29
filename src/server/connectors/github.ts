@@ -14,7 +14,6 @@ import { isSigned, parseJson } from "./webhook";
 
 const REVOKED_INSTALLATION_ACTIONS = ["deleted", "suspend"];
 const OPENED_PULL_REQUEST_ACTIONS = ["opened", "reopened", "ready_for_review"];
-const TRUSTED_ASSOCIATIONS = ["OWNER", "MEMBER", "COLLABORATOR"];
 const COMMENT_MAX_LENGTH = 65_000;
 const DESCRIPTION_MAX_LENGTH = 4000;
 const GITHUB_API = "https://api.github.com";
@@ -235,7 +234,22 @@ async function getTrigger(
     mention?.user ??
     (event === "github.labeled" ? sender : thread.user) ??
     sender;
-  const association = mention?.author_association ?? thread.author_association;
+  const [owner = "", repo = ""] = repository.full_name.split("/");
+  const permission =
+    author && author.type !== "Bot"
+      ? await new GitHubClient({ auth: accessToken }).rest.repos
+          .getCollaboratorPermissionLevel({
+            owner,
+            repo,
+            username: author.login,
+          })
+          .then(({ data }) => data.permission)
+          .catch((error: unknown) => {
+            if (isNotFound(error)) return "none";
+            throw error;
+          })
+      : "none";
+  const trusted = ["admin", "maintain", "write"].includes(permission);
   const kind = isPullRequest ? "pull request" : "issue";
   const reference = `${repository.full_name}#${thread.number}`;
   const issueUrl = `${GITHUB_API}/repos/${repository.full_name}/issues/${thread.number}`;
@@ -252,13 +266,13 @@ async function getTrigger(
       ? { name: author.login, image: author.avatar_url ?? null }
       : null,
     summary: summarize(event, action, kind, label?.name),
-    trusted: TRUSTED_ASSOCIATIONS.includes(association ?? ""),
+    trusted,
     continues: event === "github.mention",
     values: {
       repository: repository.full_name,
       baseBranch: pullRequest?.base.ref,
       author: author?.login,
-      collaborator: TRUSTED_ASSOCIATIONS.includes(association ?? ""),
+      collaborator: trusted,
       bot: author?.type === "Bot",
       draft: pullRequest?.draft ?? false,
       labels: (pullRequest?.labels ?? thread.labels ?? []).map(
@@ -354,14 +368,24 @@ export const github: OAuthConnector = {
   },
   async exchangeCode({ code, callback }) {
     const installationId = getInstallationId(callback);
-    const { authentication } = await app.oauth.createToken({ code });
+    const { authentication } = await app.oauth
+      .createToken({ code })
+      .catch((error: unknown) => {
+        throw new Error(
+          `GitHub rejected the code: ${error instanceof Error ? error.message : String(error)}`,
+        );
+      });
 
     const user = new GitHubClient({ auth: authentication.token });
     const installations = await user
       .paginate(user.rest.apps.listInstallationsForAuthenticatedUser, {
         per_page: 100,
       })
-      .finally(() => app.oauth.deleteToken({ token: authentication.token }));
+      .finally(() =>
+        app.oauth
+          .deleteToken({ token: authentication.token })
+          .catch(() => undefined),
+      );
 
     if (!installations.some(({ id }) => id === installationId)) {
       throw new Error(`GitHub installation ${installationId} isn't available`);

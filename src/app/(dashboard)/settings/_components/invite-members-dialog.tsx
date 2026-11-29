@@ -80,13 +80,14 @@ export function InviteMembersDialog({
       setFailures(failed);
     },
     onError: (error) =>
-      setInputError(
+      toast.error(
         getErrorMessage(error, "Couldn't send the invites. Please try again."),
       ),
   });
 
   const submit = (event: React.SubmitEvent<HTMLFormElement>) => {
     event.preventDefault();
+    if (inputError || invite.isPending) return;
     if (emails.length === 0) {
       setInputError((current) => current ?? "Add at least one email address.");
       return;

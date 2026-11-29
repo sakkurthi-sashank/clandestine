@@ -73,7 +73,7 @@ import {
 } from "@/lib/triggers";
 import { api } from "@/trpc/react";
 
-import { ProviderTile } from "../../providers/_components/provider-tile";
+import { IconTile } from "../../_components/icon-tile";
 import {
   SettingsCard,
   SettingsSection,
@@ -235,10 +235,11 @@ function TriggerForm({
   const builtin = builtinKey ? getBuiltin(builtinKey) : null;
   const disabled = !data.canManage;
   const [dialog, setDialog] = useState<"delete" | "reset" | null>(null);
+  const [newValues] = useState(() => newTriggerValues(data));
 
   const form = useForm<FormValues>({
     resolver: zodResolver(builtin ? builtinFormSchema : customFormSchema),
-    values: trigger ? toValues(trigger) : newTriggerValues(data),
+    values: trigger ? toValues(trigger) : newValues,
   });
 
   const [event, options, filters, instructions, name, agent, providerId] =
@@ -301,10 +302,14 @@ function TriggerForm({
 
   const submit = form.handleSubmit((values) => {
     const { workspaceId } = data;
+    const onSuccess = () => form.reset(values);
     if (builtinKey) {
-      saveBuiltin.mutate({ workspaceId, key: builtinKey, values });
+      saveBuiltin.mutate(
+        { workspaceId, key: builtinKey, values },
+        { onSuccess },
+      );
     } else if (trigger?.id) {
-      update.mutate({ workspaceId, id: trigger.id, values });
+      update.mutate({ workspaceId, id: trigger.id, values }, { onSuccess });
     } else {
       create.mutate({ workspaceId, values });
     }
@@ -330,9 +335,9 @@ function TriggerForm({
           </Link>
         </Button>
         <header className="flex items-start gap-3">
-          <ProviderTile className="size-10">
+          <IconTile className="size-10">
             <connector.icon />
-          </ProviderTile>
+          </IconTile>
           <div className="min-w-0 flex-1">
             <h1 className="truncate text-2xl font-semibold tracking-tight">
               {trigger ? trigger.name : name.trim() || "New trigger"}
@@ -349,13 +354,13 @@ function TriggerForm({
                 htmlFor="trigger-enabled"
                 className="text-muted-foreground hidden text-[13px] font-medium sm:inline"
               >
-                {trigger.enabled ? "On" : "Off"}
+                {connected && trigger.enabled ? "On" : "Off"}
               </label>
               <Switch
                 id="trigger-enabled"
                 className="cursor-pointer"
-                checked={trigger.enabled}
-                disabled={disabled || setEnabled.isPending}
+                checked={connected && trigger.enabled}
+                disabled={disabled || !connected || setEnabled.isPending}
                 aria-label={`${trigger.enabled ? "Turn off" : "Turn on"} ${trigger.name}`}
                 onCheckedChange={(enabled) =>
                   setEnabled.mutate({
@@ -445,6 +450,11 @@ function TriggerForm({
                             ),
                           );
                           field.onChange(next);
+                          if (getEvent(next).connector === "github") {
+                            form.setValue("repository", "", {
+                              shouldDirty: true,
+                            });
+                          }
                           form.setValue(
                             "filters",
                             kept.length
@@ -782,7 +792,7 @@ function TriggerForm({
               type="submit"
               className="cursor-pointer"
               disabled={trigger !== null && !form.formState.isDirty}
-              loading={saving}
+              loading={saving || create.isSuccess}
             >
               {trigger ? "Save changes" : "Create trigger"}
             </Button>

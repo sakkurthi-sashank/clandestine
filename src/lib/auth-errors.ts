@@ -124,11 +124,9 @@ const authErrors: Record<string, AuthErrorCopy> = {
 
 export function getAuthError({
   error,
-  error_description,
   state,
 }: {
   error?: string;
-  error_description?: string;
   state?: string;
 }) {
   const code = (error ?? state)?.toLowerCase();
@@ -137,7 +135,6 @@ export function getAuthError({
   return {
     code,
     title: copy?.title ?? defaultAuthError.title,
-    description:
-      copy?.description ?? error_description ?? defaultAuthError.description,
+    description: copy?.description ?? defaultAuthError.description,
   };
 }

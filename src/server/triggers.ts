@@ -198,7 +198,10 @@ function matchesFilter(
   return op === "is_not" ? !matches : matches;
 }
 
-function matchesTrigger(trigger: ResolvedTrigger, incoming: IncomingTrigger) {
+export function matchesTrigger(
+  trigger: ResolvedTrigger,
+  incoming: IncomingTrigger,
+) {
   if (!trigger.enabled || !trigger.events.includes(incoming.event)) {
     return false;
   }

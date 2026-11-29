@@ -80,6 +80,13 @@ export function SignInForm({
         return;
       }
 
+      if (response.error?.code === "EMAIL_NOT_VERIFIED") {
+        router.push(
+          `/verify-email?${new URLSearchParams({ email: data.email })}`,
+        );
+        return;
+      }
+
       if (response.error) {
         form.setError("root", {
           message:

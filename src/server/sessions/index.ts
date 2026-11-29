@@ -1,5 +1,6 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 
+import type { Sandbox } from "e2b";
 import { z } from "zod";
 
 import { env } from "@/env";
@@ -7,6 +8,7 @@ import type { Prisma } from "@/generated/prisma/client";
 import type { ActivityDetail } from "@/lib/activity";
 import { CONNECTORS, connectorIdSchema } from "@/lib/connectors";
 import { AGENT_IDS, AGENTS } from "@/lib/providers";
+import { redactSecrets } from "@/lib/secrets";
 import { TRIGGER_ACCESS_IDS, getEvent } from "@/lib/triggers";
 import { finishActivity, recordActivity } from "@/server/activity";
 import { getAccessToken, getOAuthConnector } from "@/server/connectors";
@@ -150,7 +152,10 @@ async function reply(
   if (!accessToken) return false;
 
   const replyTo = z.record(z.string(), z.string()).parse(session.replyTo);
-  await connector.postReply(accessToken, replyTo, { body, error });
+  await connector.postReply(accessToken, replyTo, {
+    body: redactSecrets(body),
+    error,
+  });
   return true;
 }
 
@@ -199,91 +204,102 @@ export async function startSession({
   incoming: IncomingTrigger;
   parentId: string;
 }): Promise<{ sessionId: string } | { skipped: string }> {
-  const { subject } = getEvent(incoming.event);
-  const [running, recent] = await Promise.all([
-    db.agentSession.count({
-      where: {
-        workspaceId,
-        triggerKey: trigger.key,
-        subjectKey: incoming.subject.key,
-        status: { in: ["QUEUED", "RUNNING"] },
-      },
-    }),
-    db.agentSession.count({
-      where: {
-        workspaceId,
-        triggerKey: trigger.key,
-        createdAt: { gte: new Date(Date.now() - 60 * 60 * 1000) },
-      },
-    }),
-  ]);
-  if (running) return { skipped: `Already working on this ${subject}` };
-  if (recent >= RATE_LIMIT_PER_HOUR) {
-    return {
-      skipped: `Paused because this trigger started ${RATE_LIMIT_PER_HOUR} sessions in the last hour`,
-    };
-  }
+  return db.$transaction(
+    async (tx) => {
+      await tx.$queryRaw`SELECT 1 FROM pg_advisory_xact_lock(hashtext(${workspaceId}), hashtext(${trigger.key}))`;
+      const { subject } = getEvent(incoming.event);
+      const [running, recent] = await Promise.all([
+        tx.agentSession.count({
+          where: {
+            workspaceId,
+            triggerKey: trigger.key,
+            subjectKey: incoming.subject.key,
+            status: { in: ["QUEUED", "RUNNING"] },
+          },
+        }),
+        tx.agentSession.count({
+          where: {
+            workspaceId,
+            triggerKey: trigger.key,
+            createdAt: { gte: new Date(Date.now() - 60 * 60 * 1000) },
+          },
+        }),
+      ]);
+      if (running) return { skipped: `Already working on this ${subject}` };
+      if (recent >= RATE_LIMIT_PER_HOUR) {
+        return {
+          skipped: `Paused because this trigger started ${RATE_LIMIT_PER_HOUR} sessions in the last hour`,
+        };
+      }
 
-  const snapshot: Snapshot = {
-    key: trigger.key,
-    name: trigger.name,
-    access: trigger.access,
-    repository: incoming.repository ?? trigger.repository,
-    scope: incoming.repository,
-    maxMinutes: trigger.maxMinutes,
-    agent: trigger.agent,
-    providerId: trigger.providerId,
-  };
+      const snapshot: Snapshot = {
+        key: trigger.key,
+        name: trigger.name,
+        access: trigger.access,
+        repository: incoming.repository ?? trigger.repository,
+        scope: incoming.repository ?? trigger.repository,
+        maxMinutes: trigger.maxMinutes,
+        agent: trigger.agent,
+        providerId: trigger.providerId,
+      };
 
-  const [activity] = await recordActivity([
-    {
-      workspaceId,
-      type: "TRIGGER",
-      parentId,
-      status: "RUNNING",
-      connector: getEvent(incoming.event).connector,
-      event: incoming.event,
-      title: trigger.name,
-      summary: `started a session with ${AGENTS[trigger.agent].name}`,
-      details: sessionDetails(snapshot, {
-        costUsd: null,
-        inputTokens: null,
-        outputTokens: null,
-      }),
+      const [activity] = await recordActivity(
+        [
+          {
+            workspaceId,
+            type: "TRIGGER",
+            parentId,
+            status: "RUNNING",
+            connector: getEvent(incoming.event).connector,
+            event: incoming.event,
+            title: trigger.name,
+            summary: `started a session with ${AGENTS[trigger.agent].name}`,
+            details: sessionDetails(snapshot, {
+              costUsd: null,
+              inputTokens: null,
+              outputTokens: null,
+            }),
+          },
+        ],
+        tx,
+      );
+
+      const session = await tx.agentSession.create({
+        data: {
+          workspaceId,
+          triggerId: trigger.id,
+          triggerKey: trigger.key,
+          trigger: snapshot,
+          connector: getEvent(incoming.event).connector,
+          event: incoming.event,
+          subjectKey: incoming.subject.key,
+          title: incoming.subject.title,
+          context: incoming.subject.context,
+          url: incoming.subject.url,
+          replyTo: incoming.replyTo,
+          actorName: incoming.actor?.name,
+          actorImage: incoming.actor?.image,
+          agent: trigger.agent,
+          providerId: trigger.providerId,
+          prompt: buildTaskPrompt({
+            instructions: trigger.baseInstructions ?? trigger.instructions,
+            extraInstructions: trigger.baseInstructions
+              ? trigger.instructions || null
+              : null,
+            incoming,
+          }),
+          activityId: activity?.id,
+          deadlineAt: minutesFromNow(
+            trigger.maxMinutes + DEADLINE_GRACE_MINUTES,
+          ),
+        },
+        select: { id: true },
+      });
+
+      return { sessionId: session.id };
     },
-  ]);
-
-  const session = await db.agentSession.create({
-    data: {
-      workspaceId,
-      triggerId: trigger.id,
-      triggerKey: trigger.key,
-      trigger: snapshot,
-      connector: getEvent(incoming.event).connector,
-      event: incoming.event,
-      subjectKey: incoming.subject.key,
-      title: incoming.subject.title,
-      context: incoming.subject.context,
-      url: incoming.subject.url,
-      replyTo: incoming.replyTo,
-      actorName: incoming.actor?.name,
-      actorImage: incoming.actor?.image,
-      agent: trigger.agent,
-      providerId: trigger.providerId,
-      prompt: buildTaskPrompt({
-        instructions: trigger.baseInstructions ?? trigger.instructions,
-        extraInstructions: trigger.baseInstructions
-          ? trigger.instructions || null
-          : null,
-        incoming,
-      }),
-      activityId: activity?.id,
-      deadlineAt: minutesFromNow(trigger.maxMinutes + DEADLINE_GRACE_MINUTES),
-    },
-    select: { id: true },
-  });
-
-  return { sessionId: session.id };
+    { timeout: 30_000 },
+  );
 }
 
 export async function findLatestSession(
@@ -322,6 +338,7 @@ async function claimTurn(sessionId: string, maxMinutes: number) {
         "deadline_at" = ${deadline}
     FROM (SELECT "id", "pending" FROM "agent_session" WHERE "id" = ${sessionId} FOR UPDATE) AS old
     WHERE s."id" = old."id" AND s."status" <> 'RUNNING'::session_status
+      AND (s."status" = 'QUEUED'::session_status OR cardinality(old."pending") > 0)
     RETURNING old."pending" AS "pending", s."turns" AS "turns"`;
   return claimed ?? null;
 }
@@ -379,10 +396,14 @@ async function prepareSandbox(session: SessionRow, snapshot: Snapshot) {
     ));
 
   if (!existing) {
-    await db.agentSession.update({
-      where: { id: session.id },
+    const { count } = await db.agentSession.updateMany({
+      where: { id: session.id, status: "RUNNING", turns: session.turns },
       data: { sandboxId: sandbox.sandboxId, resumeId: null },
     });
+    if (!count) {
+      await killSandbox(sandbox.sandboxId);
+      throw new SessionError("The session was stopped.");
+    }
     await setUpSandbox(sandbox, {
       repository: snapshot.repository,
       gitName: BOT_LOGIN,
@@ -412,7 +433,7 @@ async function turnPrompt({
   followUps: FollowUp[];
   githubToken: string | null;
 }) {
-  if (!fresh) return buildFollowUpPrompt(followUps);
+  if (!fresh && session.resumeId) return buildFollowUpPrompt(followUps);
 
   const [workspace, repositories, memories] = await Promise.all([
     db.organization.findUnique({
@@ -456,36 +477,36 @@ export async function runTurn(sessionId: string) {
   const claimed = await claimTurn(sessionId, snapshot.maxMinutes);
   if (!claimed) return;
 
-  const session = await db.agentSession.findUniqueOrThrow({
-    where: { id: sessionId },
-    select: sessionSelect,
-  });
-  const followUps = parseFollowUps(claimed.pending);
-
-  if (claimed.turns > 1) {
-    const [activity] = await recordActivity([
-      {
-        workspaceId: session.workspaceId,
-        type: "TRIGGER",
-        parentId:
-          followUps.at(-1)?.activityId ?? session.activityId ?? undefined,
-        status: "RUNNING",
-        connector: connectorIdSchema.parse(session.connector),
-        event: session.event,
-        title: snapshot.name,
-        summary: `continued the session with ${AGENTS[snapshot.agent].name}`,
-        details: sessionDetails(snapshot, toUsage(session)),
-      },
-    ]);
-    session.activityId = activity?.id ?? session.activityId;
-    await db.agentSession.update({
-      where: { id: sessionId },
-      data: { activityId: session.activityId },
-    });
-  }
-
   let wait: Promise<unknown>;
   try {
+    const session = await db.agentSession.findUniqueOrThrow({
+      where: { id: sessionId },
+      select: sessionSelect,
+    });
+    const followUps = parseFollowUps(claimed.pending);
+
+    if (claimed.turns > 1) {
+      const [activity] = await recordActivity([
+        {
+          workspaceId: session.workspaceId,
+          type: "TRIGGER",
+          parentId:
+            followUps.at(-1)?.activityId ?? session.activityId ?? undefined,
+          status: "RUNNING",
+          connector: connectorIdSchema.parse(session.connector),
+          event: session.event,
+          title: snapshot.name,
+          summary: `continued the session with ${AGENTS[snapshot.agent].name}`,
+          details: sessionDetails(snapshot, toUsage(session)),
+        },
+      ]);
+      session.activityId = activity?.id ?? session.activityId;
+      await db.agentSession.update({
+        where: { id: sessionId },
+        data: { activityId: session.activityId },
+      });
+    }
+
     const { sandbox, fresh, runtime, githubToken } = await prepareSandbox(
       session,
       snapshot,
@@ -515,6 +536,14 @@ export async function runTurn(sessionId: string) {
       }),
     );
 
+    const active = await db.agentSession.count({
+      where: { id: sessionId, status: "RUNNING", turns: claimed.turns },
+    });
+    if (!active) {
+      await killSandbox(sandbox.sandboxId);
+      return;
+    }
+
     const handle = await sandbox.commands.run(`bash ${dir}/run.sh`, {
       background: true,
       timeoutMs: 0,
@@ -527,21 +556,21 @@ export async function runTurn(sessionId: string) {
       },
     });
 
-    await db.agentSession.update({
-      where: { id: sessionId },
+    await db.agentSession.updateMany({
+      where: { id: sessionId, status: "RUNNING", turns: claimed.turns },
       data: { startedAt: session.startedAt ?? new Date() },
     });
     wait = handle.wait();
   } catch (error) {
-    await failTurn(sessionId, error);
+    await failTurn(sessionId, error, claimed.turns);
     return;
   }
 
   await wait.catch(() => undefined);
-  await finishTurn(sessionId);
+  await finishTurn(sessionId, claimed.turns);
 }
 
-async function failTurn(sessionId: string, error: unknown) {
+async function failTurn(sessionId: string, error: unknown, turn?: number) {
   const expected =
     error instanceof SessionError || error instanceof SandboxUnavailableError;
   if (!expected) console.error(`Couldn't start session ${sessionId}`, error);
@@ -550,8 +579,12 @@ async function failTurn(sessionId: string, error: unknown) {
     ? error.message
     : `Couldn't start the sandbox: ${error instanceof Error ? error.message : String(error)}`;
 
-  const session = await db.agentSession.update({
-    where: { id: sessionId },
+  const [session] = await db.agentSession.updateManyAndReturn({
+    where: {
+      id: sessionId,
+      status: turn === undefined ? "QUEUED" : "RUNNING",
+      turns: turn,
+    },
     data: {
       status: "FAILED",
       error: detail,
@@ -560,11 +593,12 @@ async function failTurn(sessionId: string, error: unknown) {
     },
     select: sessionSelect,
   });
+  if (!session) return;
 
   if (session.sandboxId) {
     await killSandbox(session.sandboxId).catch(() => undefined);
-    await db.agentSession.update({
-      where: { id: sessionId },
+    await db.agentSession.updateMany({
+      where: { id: sessionId, sandboxId: session.sandboxId },
       data: { sandboxId: null },
     });
   }
@@ -585,6 +619,14 @@ async function failTurn(sessionId: string, error: unknown) {
   ).catch((replyError: unknown) =>
     console.error(`Couldn't reply for session ${sessionId}`, replyError),
   );
+}
+
+async function hasExited(sandbox: Sandbox, turn: number) {
+  const exitCode = await readOutput(
+    sandbox,
+    `cat ${quote(`${turnDir(turn)}/exit-code`)} 2>/dev/null`,
+  );
+  return exitCode.trim() !== "";
 }
 
 async function readTurn(
@@ -609,10 +651,12 @@ async function readTurn(
     };
   }
 
-  const result = await AGENT_RUNNERS[snapshot.agent].read(
-    sandbox,
-    turnDir(session.turns),
-  );
+  const dir = turnDir(session.turns);
+  if (!(await hasExited(sandbox, session.turns))) {
+    return { ...empty, error: null, stillRunning: true };
+  }
+
+  const result = await AGENT_RUNNERS[snapshot.agent].read(sandbox, dir);
   const suggestions = await readOutput(
     sandbox,
     `cat ${quote(MEMORY_FILE)} 2>/dev/null; : > ${quote(MEMORY_FILE)}`,
@@ -620,18 +664,15 @@ async function readTurn(
   await saveSuggestions(session, suggestions).catch((error: unknown) =>
     console.error(`Couldn't save memory suggestions for ${session.id}`, error),
   );
-  const running = await sandbox.commands.list().catch(() => []);
   return {
     ...result,
-    stillRunning: running.some(({ cmd, args }) =>
-      [cmd, ...args].join(" ").includes(`${turnDir(session.turns)}/run.sh`),
-    ),
+    stillRunning: false,
   };
 }
 
-export async function finishTurn(sessionId: string) {
+export async function finishTurn(sessionId: string, turn?: number) {
   const { count } = await db.agentSession.updateMany({
-    where: { id: sessionId, status: "RUNNING", finishedAt: null },
+    where: { id: sessionId, status: "RUNNING", finishedAt: null, turns: turn },
     data: { finishedAt: new Date() },
   });
   if (!count) return;
@@ -644,42 +685,31 @@ export async function finishTurn(sessionId: string) {
 
   const outcome = await readTurn(session, snapshot).catch((error: unknown) => {
     console.error(`Couldn't read session ${sessionId}`, error);
-    return {
-      result: null,
-      error: "Couldn't read the agent's result.",
-      resumeId: null,
-      costUsd: null,
-      inputTokens: null,
-      outputTokens: null,
-      stillRunning: false,
-    };
+    return null;
   });
 
-  if (outcome.stillRunning) {
-    await db.agentSession.update({
-      where: { id: sessionId },
+  if (!outcome || outcome.stillRunning) {
+    await db.agentSession.updateMany({
+      where: { id: sessionId, status: "RUNNING", turns: session.turns },
       data: { finishedAt: null },
     });
+    const sandbox =
+      outcome && session.sandboxId
+        ? await connectSandbox(session.sandboxId, snapshot.maxMinutes).catch(
+            () => null,
+          )
+        : null;
+    const exited = sandbox
+      ? await hasExited(sandbox, session.turns).catch(() => false)
+      : false;
+    if (exited) await finishTurn(sessionId, session.turns);
     return;
   }
 
-  const posted = await reply(
-    session,
-    outcome.result ?? `I couldn't finish this: ${outcome.error}`,
-    !outcome.result,
-  ).catch((error: unknown) => {
-    console.error(`Couldn't reply for session ${sessionId}`, error);
-    return false;
-  });
-
-  const connectorName =
-    CONNECTORS[connectorIdSchema.parse(session.connector)].name;
-  const error = outcome.result
-    ? posted
-      ? null
-      : `Finished, but couldn't post the reply to ${connectorName}.`
-    : outcome.error;
-  const status = error ? "FAILED" : "SUCCEEDED";
+  let error =
+    outcome.error ??
+    (outcome.result ? null : "The agent stopped without a result.");
+  let status: "FAILED" | "SUCCEEDED" = error ? "FAILED" : "SUCCEEDED";
   const previous = toUsage(session);
   const usage: Usage = {
     costUsd: addUsage(previous.costUsd, outcome.costUsd),
@@ -687,8 +717,8 @@ export async function finishTurn(sessionId: string) {
     outputTokens: addUsage(previous.outputTokens, outcome.outputTokens),
   };
 
-  const updated = await db.agentSession.update({
-    where: { id: sessionId },
+  const [updated] = await db.agentSession.updateManyAndReturn({
+    where: { id: sessionId, status: "RUNNING", turns: session.turns },
     data: {
       status,
       result: outcome.result ?? session.result,
@@ -699,33 +729,77 @@ export async function finishTurn(sessionId: string) {
     },
     select: { pending: true },
   });
+  if (!updated) return;
 
-  if (session.activityId) {
-    await finishActivity(session.activityId, {
-      status,
-      body: error ?? outcome.result,
-      details: sessionDetails(snapshot, usage),
+  try {
+    const posted = await reply(
+      session,
+      outcome.result ?? `I couldn't finish this: ${error}`,
+      Boolean(error),
+    ).catch((replyError: unknown) => {
+      console.error(`Couldn't reply for session ${sessionId}`, replyError);
+      return false;
     });
-  }
+    if (!posted && !error) {
+      const connectorName =
+        CONNECTORS[connectorIdSchema.parse(session.connector)].name;
+      error = `Finished, but couldn't post the reply to ${connectorName}.`;
+      status = "FAILED";
+      await db.agentSession.updateMany({
+        where: { id: sessionId, status: "SUCCEEDED", turns: session.turns },
+        data: { status, error },
+      });
+    }
 
-  if (updated.pending.length) {
-    await runTurn(sessionId);
-    return;
+    if (session.activityId) {
+      await finishActivity(session.activityId, {
+        status,
+        body: error ?? outcome.result,
+        details: sessionDetails(snapshot, usage),
+      });
+    }
+  } finally {
+    if (updated.pending.length) await runTurn(sessionId);
   }
+  if (updated.pending.length) return;
 
-  if (session.sandboxId) {
-    const sandbox = await connectSandbox(session.sandboxId, 1).catch(
-      () => null,
-    );
-    await sandbox?.pause().catch((pauseError: unknown) => {
-      console.error(`Couldn't pause session ${sessionId}`, pauseError);
-    });
+  const { sandboxId } = session;
+  if (sandboxId) {
+    await db
+      .$transaction(
+        async (tx) => {
+          await tx.$queryRaw`SELECT "id" FROM "agent_session" WHERE "id" = ${sessionId} FOR UPDATE`;
+          const idle = await tx.agentSession.count({
+            where: {
+              id: sessionId,
+              turns: session.turns,
+              status: { in: ["SUCCEEDED", "FAILED"] },
+              pending: { isEmpty: true },
+            },
+          });
+          if (!idle) return;
+          const sandbox = await connectSandbox(sandboxId, 1);
+          await sandbox?.pause();
+        },
+        { timeout: 60_000 },
+      )
+      .catch((pauseError: unknown) => {
+        console.error(`Couldn't pause session ${sessionId}`, pauseError);
+      });
   }
 }
 
-export async function cancelSession(sessionId: string, reason: string) {
+export async function cancelSession(
+  sessionId: string,
+  reason: string,
+  { turn, error = false }: { turn?: number; error?: boolean } = {},
+) {
   const { count } = await db.agentSession.updateMany({
-    where: { id: sessionId, status: { in: ["QUEUED", "RUNNING"] } },
+    where: {
+      id: sessionId,
+      status: { in: ["QUEUED", "RUNNING"] },
+      turns: turn,
+    },
     data: {
       status: "CANCELLED",
       error: reason,
@@ -743,8 +817,8 @@ export async function cancelSession(sessionId: string, reason: string) {
 
   if (session.sandboxId) {
     await killSandbox(session.sandboxId).catch(() => undefined);
-    await db.agentSession.update({
-      where: { id: sessionId },
+    await db.agentSession.updateMany({
+      where: { id: sessionId, sandboxId: session.sandboxId },
       data: { sandboxId: null },
     });
   }
@@ -754,8 +828,8 @@ export async function cancelSession(sessionId: string, reason: string) {
       body: reason,
     });
   }
-  await reply(session, reason).catch((error: unknown) =>
-    console.error(`Couldn't reply for session ${sessionId}`, error),
+  await reply(session, reason, error).catch((replyError: unknown) =>
+    console.error(`Couldn't reply for session ${sessionId}`, replyError),
   );
   return true;
 }
@@ -768,7 +842,7 @@ export async function reconcileSessions() {
         status: { in: ["QUEUED", "RUNNING"] },
         deadlineAt: { lt: now },
       },
-      select: { id: true, status: true },
+      select: { id: true, status: true, turns: true, deadlineAt: true },
       take: RECONCILE_BATCH,
     }),
     db.agentSession.findMany({
@@ -788,30 +862,58 @@ export async function reconcileSessions() {
   ]);
 
   await Promise.all([
-    ...stale.map(async ({ id, status }) => {
+    ...stale.map(async ({ id, status, turns, deadlineAt }) => {
       if (status === "QUEUED") {
         await failTurn(id, new SessionError("The session never started."));
         return;
       }
       await db.agentSession.updateMany({
-        where: { id, finishedAt: { not: null }, status: "RUNNING" },
+        where: {
+          id,
+          finishedAt: { lt: new Date(now.getTime() - 60_000) },
+          status: "RUNNING",
+          turns,
+          deadlineAt,
+        },
         data: { finishedAt: null },
       });
-      await finishTurn(id);
+      await finishTurn(id, turns);
       const session = await db.agentSession.findUnique({
         where: { id },
-        select: { status: true },
+        select: { status: true, turns: true, finishedAt: true },
       });
-      if (session?.status === "RUNNING") {
-        await cancelSession(id, "The session ran out of time.");
+      if (
+        session?.status === "RUNNING" &&
+        session.turns === turns &&
+        !session.finishedAt
+      ) {
+        await cancelSession(id, "The session ran out of time.", {
+          turn: turns,
+          error: true,
+        });
       }
     }),
     ...idle.map(async ({ id, sandboxId }) => {
-      if (sandboxId) await killSandbox(sandboxId).catch(() => undefined);
-      await db.agentSession.update({
-        where: { id },
-        data: { sandboxId: null },
-      });
+      await db.$transaction(
+        async (tx) => {
+          await tx.$queryRaw`SELECT "id" FROM "agent_session" WHERE "id" = ${id} FOR UPDATE`;
+          const inactive = await tx.agentSession.count({
+            where: {
+              id,
+              sandboxId,
+              status: { notIn: ["QUEUED", "RUNNING"] },
+              finishedAt: { lt: new Date(now.getTime() - IDLE_SANDBOX_MS) },
+            },
+          });
+          if (!inactive) return;
+          if (sandboxId) await killSandbox(sandboxId);
+          await tx.agentSession.update({
+            where: { id },
+            data: { sandboxId: null },
+          });
+        },
+        { timeout: 15_000 },
+      );
     }),
   ]);
 }

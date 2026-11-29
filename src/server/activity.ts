@@ -1,4 +1,8 @@
-import type { ActivityStatus, ActivityType } from "@/generated/prisma/client";
+import type {
+  ActivityStatus,
+  ActivityType,
+  Prisma,
+} from "@/generated/prisma/client";
 import type { ActivityDetail } from "@/lib/activity";
 import type { ConnectorId } from "@/lib/connectors";
 import { redactSecrets } from "@/lib/secrets";
@@ -35,13 +39,16 @@ function toExcerpt(text: string | null | undefined) {
   return excerpt ? redactSecrets(excerpt).slice(0, EXCERPT_LENGTH) : null;
 }
 
-async function findThreads(activities: ActivityInput[]) {
+async function findThreads(
+  activities: ActivityInput[],
+  client: Prisma.TransactionClient,
+) {
   const parentIds = [
     ...new Set(activities.flatMap(({ parentId }) => parentId ?? [])),
   ];
   if (!parentIds.length) return new Map<string, string>();
 
-  const parents = await db.activity.findMany({
+  const parents = await client.activity.findMany({
     where: { id: { in: parentIds } },
     select: { id: true, workspaceId: true, parentId: true },
   });
@@ -54,13 +61,16 @@ async function findThreads(activities: ActivityInput[]) {
   );
 }
 
-export async function recordActivity(activities: ActivityInput[]) {
+export async function recordActivity(
+  activities: ActivityInput[],
+  client: Prisma.TransactionClient = db,
+) {
   if (!activities.length) return [];
 
-  const threads = await findThreads(activities);
+  const threads = await findThreads(activities, client);
   const now = new Date();
 
-  return db.activity.createManyAndReturn({
+  return client.activity.createManyAndReturn({
     data: activities.map(
       ({ parentId, status, body, actor, details, ...activity }) => {
         const threadId = parentId

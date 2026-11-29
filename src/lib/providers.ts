@@ -104,7 +104,12 @@ const httpsUrl = z
     protocol: /^https$/,
     hostname: z.regexes.domain,
     error: "Enter an https:// address.",
+    abort: true,
   })
+  .refine((value) => {
+    const url = new URL(value);
+    return !url.username && !url.password && !url.search && !url.hash;
+  }, "Use a base URL without credentials, a query string or a fragment.")
   .transform((value) => value.replace(/\/+$/, ""));
 
 const awsRegion = z
@@ -559,7 +564,7 @@ export function providerValuesSchema(method: ProviderMethod) {
 
       for (const field of method.fields) {
         values[field.name] = "";
-        if (!isFieldVisible(field, input)) continue;
+        if (!isFieldVisible(field, values)) continue;
 
         const value = normalize(field, input[field.name] ?? "");
         if (!value) {
@@ -570,6 +575,18 @@ export function providerValuesSchema(method: ProviderMethod) {
               message: `${field.label} is required.`,
             });
           }
+          continue;
+        }
+
+        if (
+          field.options &&
+          !field.options.some((option) => option.value === value)
+        ) {
+          ctx.addIssue({
+            code: "custom",
+            path: [field.name],
+            message: `Choose a valid ${field.label.toLowerCase()}.`,
+          });
           continue;
         }
 

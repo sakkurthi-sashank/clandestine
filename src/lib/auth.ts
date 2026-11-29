@@ -1,24 +1,26 @@
 import { betterAuth } from "better-auth";
 import { prismaAdapter } from "better-auth/adapters/prisma";
-import { prisma } from "@/services/db";
 import { nextCookies } from "better-auth/next-js";
 import { magicLink, organization } from "better-auth/plugins";
 import { Resend } from "resend";
 import { env } from "@/env";
 import {
   INVITATION_EXPIRES_IN_DAYS,
-  ROLE_DETAILS,
+  roleWithArticle,
   toWorkspaceRole,
 } from "@/lib/workspace";
 import { revokeWorkspaceConnections } from "@/server/connectors";
+import { db } from "@/server/db";
+import { killSandbox } from "@/server/sessions/sandbox";
 
 const resend = new Resend(env.RESEND_API_KEY);
 
 async function sendEmail(email: { to: string; subject: string; html: string }) {
-  await resend.emails.send({
+  const { error } = await resend.emails.send({
     from: env.RESEND_FROM_EMAIL,
     ...email,
   });
+  if (error) throw new Error("Couldn't send the email. Please try again.");
 }
 
 const escapeHtml = (value: string) =>
@@ -29,6 +31,28 @@ const escapeHtml = (value: string) =>
         char
       ]!,
   );
+
+export async function sendInvitationEmail({
+  id,
+  email,
+  role,
+  workspace,
+  inviter,
+}: {
+  id: string;
+  email: string;
+  role: string | null;
+  workspace: string;
+  inviter: { name: string; email: string };
+}) {
+  const url = `${env.NEXT_PUBLIC_BASE_URL}/invite/${id}`;
+
+  await sendEmail({
+    to: email,
+    subject: `${inviter.name} invited you to ${workspace}`,
+    html: `<p>${escapeHtml(inviter.name)} (${escapeHtml(inviter.email)}) invited you to join <strong>${escapeHtml(workspace)}</strong> as ${roleWithArticle(toWorkspaceRole(role))}.</p><p><a href="${url}">Accept invitation</a></p><p>This invitation expires in ${INVITATION_EXPIRES_IN_DAYS} days. If you weren't expecting it, you can ignore this email.</p>`,
+  });
+}
 
 export const auth = betterAuth({
   advanced: {
@@ -49,25 +73,18 @@ export const auth = betterAuth({
     }),
     organization({
       invitationExpiresIn: INVITATION_EXPIRES_IN_DAYS * 24 * 60 * 60,
-      sendInvitationEmail: async ({
-        id,
-        email,
-        role,
-        organization,
-        inviter,
-      }) => {
-        const url = `${env.NEXT_PUBLIC_BASE_URL}/invite/${id}`;
-        const roleLabel = ROLE_DETAILS[toWorkspaceRole(role)].label;
-
-        await sendEmail({
-          to: email,
-          subject: `${inviter.user.name} invited you to ${organization.name}`,
-          html: `<p>${escapeHtml(inviter.user.name)} (${escapeHtml(inviter.user.email)}) invited you to join <strong>${escapeHtml(organization.name)}</strong> as ${roleLabel === "Admin" ? "an" : "a"} ${roleLabel}.</p><p><a href="${url}">Accept invitation</a></p><p>This invitation expires in ${INVITATION_EXPIRES_IN_DAYS} days. If you weren't expecting it, you can ignore this email.</p>`,
-        });
-      },
       organizationHooks: {
         beforeDeleteOrganization: async ({ organization }) => {
-          await revokeWorkspaceConnections(organization.id);
+          const sessions = await db.agentSession.findMany({
+            where: { workspaceId: organization.id, sandboxId: { not: null } },
+            select: { sandboxId: true },
+          });
+          await Promise.all([
+            revokeWorkspaceConnections(organization.id),
+            ...sessions.map(({ sandboxId }) =>
+              sandboxId ? killSandbox(sandboxId).catch(() => undefined) : null,
+            ),
+          ]);
         },
       },
     }),
@@ -77,7 +94,7 @@ export const auth = betterAuth({
     session: {
       create: {
         before: async (session) => {
-          const membership = await prisma.member.findFirst({
+          const membership = await db.member.findFirst({
             where: { userId: session.userId },
             orderBy: { createdAt: "asc" },
             select: { organizationId: true },
@@ -93,12 +110,13 @@ export const auth = betterAuth({
       },
     },
   },
-  database: prismaAdapter(prisma, {
+  database: prismaAdapter(db, {
     provider: "postgresql",
   }),
   emailAndPassword: {
     requireEmailVerification: true,
     enabled: true,
+    revokeSessionsOnPasswordReset: true,
     sendResetPassword: async ({ user, url }) => {
       await sendEmail({
         to: user.email,
@@ -116,6 +134,7 @@ export const auth = betterAuth({
       });
     },
     sendOnSignUp: true,
+    sendOnSignIn: true,
     autoSignInAfterVerification: true,
   },
 

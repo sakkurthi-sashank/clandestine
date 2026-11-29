@@ -11,7 +11,6 @@ import {
 } from "@/lib/providers";
 import { canManageProviders } from "@/lib/workspace";
 import { createTRPCRouter, privateProcedure } from "@/server/api/trpc";
-import { getWorkspaceRole } from "@/server/connectors";
 import { db } from "@/server/db";
 import {
   ProviderCheckError,
@@ -19,6 +18,7 @@ import {
   openProviderValues,
   sealProviderValues,
 } from "@/server/providers";
+import { getWorkspaceRole } from "@/server/workspace";
 
 const workspaceId = z.string().min(1);
 const providerInput = z.object({ workspaceId, id: z.string().min(1) });
@@ -223,6 +223,7 @@ export const providersRouter = createTRPCRouter({
 
       return ctx.db
         .$transaction(async (tx) => {
+          await tx.$queryRaw`SELECT "id" FROM "organization" WHERE "id" = ${input.workspaceId} FOR NO KEY UPDATE`;
           const where = {
             workspaceId: input.workspaceId,
             agent,
@@ -331,20 +332,21 @@ export const providersRouter = createTRPCRouter({
       await assertCanManage(input.workspaceId, ctx.session.user.id);
       const provider = await findProvider(input.workspaceId, input.id);
 
-      await ctx.db.$transaction([
-        ctx.db.provider.updateMany({
+      await ctx.db.$transaction(async (tx) => {
+        await tx.$queryRaw`SELECT "id" FROM "organization" WHERE "id" = ${input.workspaceId} FOR NO KEY UPDATE`;
+        await tx.provider.updateMany({
           where: {
             workspaceId: input.workspaceId,
             agent: provider.agent,
             isDefault: true,
           },
           data: { isDefault: false },
-        }),
-        ctx.db.provider.update({
+        });
+        await tx.provider.update({
           where: { id: provider.id },
           data: { isDefault: true },
-        }),
-      ]);
+        });
+      });
     }),
 
   delete: privateProcedure
@@ -354,8 +356,11 @@ export const providersRouter = createTRPCRouter({
       const provider = await findProvider(input.workspaceId, input.id);
 
       return ctx.db.$transaction(async (tx) => {
-        await tx.provider.delete({ where: { id: provider.id } });
-        if (!provider.isDefault) return { promoted: null };
+        await tx.$queryRaw`SELECT "id" FROM "organization" WHERE "id" = ${input.workspaceId} FOR NO KEY UPDATE`;
+        const removed = await tx.provider.delete({
+          where: { id: provider.id },
+        });
+        if (!removed.isDefault) return { promoted: null };
 
         const next = await tx.provider.findFirst({
           where: { workspaceId: input.workspaceId, agent: provider.agent },

@@ -12,19 +12,47 @@ import {
 import { looksLikeSecret } from "@/lib/secrets";
 import { repositorySchema } from "@/lib/triggers";
 import type { IncomingTrigger } from "@/server/connectors/types";
+import type { Prisma } from "@/generated/prisma/client";
 import { db } from "@/server/db";
 
 const SUGGESTIONS_PER_TURN = 5;
 const RECALL_LIMIT = 10;
+
+function escapeLike(value: string) {
+  return value.replace(/[\\%_]/g, "\\$&");
+}
+
+function forRepository(repository: string | null): Prisma.MemoryWhereInput {
+  return repository
+    ? {
+        OR: [
+          { repository: null },
+          {
+            repository: { equals: escapeLike(repository), mode: "insensitive" },
+          },
+        ],
+      }
+    : {};
+}
+
+export function duplicateScope(
+  repository: string | null,
+): Prisma.MemoryWhereInput {
+  return repository ? forRepository(repository) : { repository: null };
+}
 
 const suggestionSchema = z.object({
   content: z.string().trim().min(1).max(MEMORY_MAX_LENGTH),
   repository: repositorySchema.nullish().catch(null),
 });
 
-async function findDuplicate(workspaceId: string, content: string) {
+async function findDuplicate(
+  workspaceId: string,
+  content: string,
+  repository: string | null,
+) {
   const memories = await db.memory.findMany({
-    where: { workspaceId },
+    where: { workspaceId, ...duplicateScope(repository) },
     select: { id: true, content: true, status: true },
   });
   return memories.find((memory) => sameMemory(memory.content, content));
@@ -45,7 +73,7 @@ async function rememberFromMention({
   authorName: string | null;
   sourceUrl: string;
 }) {
-  const duplicate = await findDuplicate(workspaceId, content);
+  const duplicate = await findDuplicate(workspaceId, content, repository);
   if (duplicate?.status === "ACTIVE") return { created: false };
 
   if (duplicate) {
@@ -101,7 +129,12 @@ export async function saveSuggestions(
 
   for (const suggestion of suggestions) {
     if (looksLikeSecret(suggestion.content)) continue;
-    if (await findDuplicate(session.workspaceId, suggestion.content)) continue;
+    const duplicate = await findDuplicate(
+      session.workspaceId,
+      suggestion.content,
+      suggestion.repository ?? null,
+    );
+    if (duplicate) continue;
     await db.memory.create({
       data: {
         workspaceId: session.workspaceId,
@@ -125,9 +158,7 @@ export async function memoriesForSession(
     where: {
       workspaceId,
       status: "ACTIVE",
-      ...(repository && {
-        OR: [{ repository: null }, { repository }],
-      }),
+      ...forRepository(repository),
     },
     orderBy: [{ createdAt: "desc" }, { id: "desc" }],
     select: { content: true, repository: true },
@@ -162,10 +193,10 @@ export async function runMemoryCommand({
   const repository = connector === "github" ? incoming.repository : null;
   const where = repository ? ` in ${repository}` : "";
   const manage = `Everything I remember is under Memory in Clandestine: ${new URL("/memory", env.NEXT_PUBLIC_BASE_URL).toString()}`;
-  const scope = {
+  const scope: Prisma.MemoryWhereInput = {
     workspaceId,
-    status: "ACTIVE" as const,
-    ...(repository && { OR: [{ repository: null }, { repository }] }),
+    status: "ACTIVE",
+    ...forRepository(repository),
   };
 
   if (command.type === "remember") {
@@ -204,7 +235,7 @@ export async function runMemoryCommand({
     const matches = await db.memory.findMany({
       where: {
         ...scope,
-        content: { contains: command.query, mode: "insensitive" },
+        content: { contains: escapeLike(command.query), mode: "insensitive" },
       },
       select: { id: true, content: true },
       take: 4,

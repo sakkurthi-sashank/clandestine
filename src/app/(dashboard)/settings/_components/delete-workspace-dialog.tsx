@@ -1,6 +1,5 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { toast } from "sonner";
 
@@ -16,6 +15,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Field, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import { useEnterWorkspace } from "@/hooks/use-enter-workspace";
 import { getErrorMessage } from "@/lib/errors";
 import { api } from "@/trpc/react";
 
@@ -28,16 +28,14 @@ export function DeleteWorkspaceDialog({
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }) {
-  const router = useRouter();
-  const utils = api.useUtils();
   const [confirmation, setConfirmation] = useState("");
 
+  const enterWorkspace = useEnterWorkspace();
   const remove = api.workspace.delete.useMutation({
     onSuccess: async () => {
       onOpenChange(false);
+      await enterWorkspace();
       toast.success(`${workspace.name} was deleted`);
-      router.push("/");
-      await utils.invalidate();
     },
     onError: (error) =>
       toast.error(getErrorMessage(error, "Couldn't delete the workspace.")),

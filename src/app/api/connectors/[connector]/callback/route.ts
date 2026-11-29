@@ -5,10 +5,10 @@ import { canManageConnectors } from "@/lib/workspace";
 import {
   completeAuthorization,
   getOAuthConnector,
-  getWorkspaceRole,
   readAuthorizationState,
   returnToConnectors,
 } from "@/server/connectors";
+import { getWorkspaceRole } from "@/server/workspace";
 
 export async function GET(
   request: NextRequest,
@@ -47,11 +47,12 @@ export async function GET(
   }
 
   try {
-    await completeAuthorization(connector, { ...state, code }, searchParams);
+    return returnToConnectors(
+      id,
+      await completeAuthorization(connector, { ...state, code }, searchParams),
+    );
   } catch (error) {
     console.error(`Couldn't connect ${id}`, error);
     return returnToConnectors(id, "failed");
   }
-
-  return returnToConnectors(id, "connected");
 }

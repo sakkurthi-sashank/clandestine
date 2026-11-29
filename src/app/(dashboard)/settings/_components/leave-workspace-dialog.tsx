@@ -1,6 +1,5 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 
 import {
@@ -13,6 +12,7 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
+import { useEnterWorkspace } from "@/hooks/use-enter-workspace";
 import { getErrorMessage } from "@/lib/errors";
 import { api } from "@/trpc/react";
 
@@ -25,15 +25,12 @@ export function LeaveWorkspaceDialog({
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }) {
-  const router = useRouter();
-  const utils = api.useUtils();
-
+  const enterWorkspace = useEnterWorkspace();
   const leave = api.workspace.leave.useMutation({
     onSuccess: async () => {
       onOpenChange(false);
+      await enterWorkspace();
       toast.success(`You left ${workspace.name}`);
-      router.push("/");
-      await utils.invalidate();
     },
     onError: (error) =>
       toast.error(getErrorMessage(error, "Couldn't leave the workspace.")),

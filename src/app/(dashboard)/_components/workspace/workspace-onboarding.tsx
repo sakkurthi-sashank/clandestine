@@ -1,6 +1,5 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 
 import { BrandLogo } from "@/components/brand-logo";
@@ -16,6 +15,8 @@ import {
   ItemTitle,
 } from "@/components/ui/item";
 import { WorkspaceAvatar } from "@/components/workspace-avatar";
+import { useEnterWorkspace } from "@/hooks/use-enter-workspace";
+import { useSignOut } from "@/hooks/use-sign-out";
 import { authClient } from "@/lib/auth-client";
 import { getErrorMessage } from "@/lib/errors";
 import { api } from "@/trpc/react";
@@ -23,16 +24,16 @@ import { api } from "@/trpc/react";
 import { CreateWorkspaceForm } from "./create-workspace-form";
 
 export function WorkspaceOnboarding() {
-  const router = useRouter();
-  const utils = api.useUtils();
   const { data: session } = authClient.useSession();
   const { data: invitations = [] } = api.invitation.listMine.useQuery();
+  const enterWorkspace = useEnterWorkspace();
+  const signOut = useSignOut();
 
   const accept = api.invitation.accept.useMutation({
     onSuccess: async (_, { id }) => {
       const workspace = invitations.find((invitation) => invitation.id === id)
         ?.workspace.name;
-      await utils.invalidate();
+      await enterWorkspace();
       toast.success(
         workspace ? `You joined ${workspace}` : "Invitation accepted",
       );
@@ -40,11 +41,6 @@ export function WorkspaceOnboarding() {
     onError: (error) =>
       toast.error(getErrorMessage(error, "Couldn't accept the invitation.")),
   });
-
-  const signOut = async () => {
-    await authClient.signOut();
-    router.push("/signin");
-  };
 
   return (
     <main className="bg-background flex min-h-svh flex-col">

@@ -3,9 +3,10 @@ import Link from "next/link";
 
 import { CONNECTORS } from "@/lib/connectors";
 import { cn } from "@/lib/utils";
+import { type WorkspaceRole, canManageConnectors } from "@/lib/workspace";
 
 import { DashboardCard } from "./dashboard-card";
-import { formatCount } from "./format";
+import { formatCount } from "@/lib/format";
 import type { Overview } from "./types";
 
 function describe(connector: Overview["connectors"][number]) {
@@ -18,15 +19,19 @@ function describe(connector: Overview["connectors"][number]) {
 
 export function ConnectorsCard({
   connectors,
+  role,
 }: {
   connectors: Overview["connectors"];
+  role: WorkspaceRole;
 }) {
+  const canManage = canManageConnectors(role);
+
   return (
     <DashboardCard
       title="Connectors"
       description="Where sessions came from in this period."
       href="/connectors"
-      linkLabel="Manage"
+      linkLabel={canManage ? "Manage" : "View all"}
     >
       <ul className="divide-y border-t">
         {connectors.map((item) => {
@@ -62,12 +67,14 @@ export function ConnectorsCard({
                   </span>
                 </span>
               ) : (
-                <Link
-                  href="/connectors"
-                  className="text-muted-foreground hover:text-foreground focus-visible:ring-ring/50 rounded-sm text-xs font-medium transition-colors duration-150 outline-none focus-visible:ring-3"
-                >
-                  {item.status === "EXPIRED" ? "Reconnect" : "Connect"}
-                </Link>
+                canManage && (
+                  <Link
+                    href="/connectors"
+                    className="text-muted-foreground hover:text-foreground focus-visible:ring-ring/50 rounded-sm text-xs font-medium transition-colors duration-150 outline-none focus-visible:ring-3"
+                  >
+                    {item.status === "EXPIRED" ? "Reconnect" : "Connect"}
+                  </Link>
+                )
               )}
             </li>
           );

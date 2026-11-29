@@ -29,11 +29,11 @@ const formSchema = z
   .object({
     password: z
       .string()
-      .min(6, { message: "Password must be at least 6 characters." })
+      .min(8, { message: "Password must be at least 8 characters." })
       .max(128, { message: "Password is too long." }),
     confirmPassword: z
       .string()
-      .min(6, { message: "Password must be at least 6 characters." })
+      .min(8, { message: "Password must be at least 8 characters." })
       .max(128, { message: "Password is too long." }),
   })
   .refine((data) => data.password === data.confirmPassword, {
@@ -163,7 +163,7 @@ export function ResetPasswordForm({
             Set new password
           </CardTitle>
           <CardDescription>
-            Enter your new password below. Make sure it&apos;s at least 6
+            Enter your new password below. Make sure it&apos;s at least 8
             characters long.
           </CardDescription>
         </CardHeader>

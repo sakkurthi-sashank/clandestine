@@ -156,7 +156,10 @@ export function ProvidersView() {
           `${provider.name} is now the default for ${AGENTS[provider.agent].name}`,
         );
       }
-      await utils.providers.list.invalidate();
+      await Promise.all([
+        utils.providers.list.invalidate(),
+        utils.triggers.list.invalidate(),
+      ]);
     },
     onError: (error) =>
       toast.error(getErrorMessage(error, "Couldn't change the default.")),
@@ -165,7 +168,10 @@ export function ProvidersView() {
   const check = api.providers.check.useMutation({
     onSuccess: async (result) => {
       notifyProviderChecked(result);
-      await utils.providers.list.invalidate();
+      await Promise.all([
+        utils.providers.list.invalidate(),
+        utils.triggers.list.invalidate(),
+      ]);
     },
     onError: (error) =>
       toast.error(getErrorMessage(error, "Couldn't check the provider.")),

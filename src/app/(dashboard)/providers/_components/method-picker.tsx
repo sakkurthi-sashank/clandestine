@@ -18,8 +18,11 @@ import {
 } from "@/lib/providers";
 import { cn } from "@/lib/utils";
 
-import { ProviderTile } from "./provider-tile";
-import { segmentedClassName, segmentedItemClassName } from "./segmented";
+import { IconTile } from "../../_components/icon-tile";
+import {
+  segmentedClassName,
+  segmentedItemClassName,
+} from "../../_components/segmented";
 
 export function MethodPicker({
   agent,
@@ -85,9 +88,9 @@ export function MethodPicker({
                     className="hover:bg-muted/60 focus-visible:bg-muted/60 focus-visible:ring-ring/50 flex h-14 w-full cursor-pointer items-center gap-3 px-3 text-left transition-colors duration-150 outline-none focus-visible:ring-3 focus-visible:ring-inset"
                     onClick={() => onSelect(method)}
                   >
-                    <ProviderTile className="size-8 rounded-md">
+                    <IconTile className="size-8 rounded-md">
                       <Icon strokeWidth={1.75} />
-                    </ProviderTile>
+                    </IconTile>
                     <span className="flex min-w-0 flex-1 flex-col">
                       <span className="truncate text-[13px] leading-5 font-medium">
                         {name}

@@ -46,7 +46,10 @@ function RenameForm({
     onSuccess: async (_, { name }) => {
       onRenamed();
       toast.success(`Renamed to ${name}`);
-      await utils.providers.list.invalidate();
+      await Promise.all([
+        utils.providers.list.invalidate(),
+        utils.triggers.list.invalidate(),
+      ]);
     },
     onError: (error) =>
       form.setError("name", {

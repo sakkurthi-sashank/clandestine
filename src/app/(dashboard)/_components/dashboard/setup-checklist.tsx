@@ -5,6 +5,12 @@ import Link from "next/link";
 
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import {
+  type WorkspaceRole,
+  canManageConnectors,
+  canManageProviders,
+  canManageTriggers,
+} from "@/lib/workspace";
 
 import type { Overview } from "./types";
 
@@ -17,6 +23,7 @@ export function setupSteps(setup: Overview["setup"]) {
       done: setup.connected.length > 0,
       href: "/connectors",
       action: "Connect",
+      allowed: canManageConnectors,
     },
     {
       key: "provider",
@@ -25,6 +32,7 @@ export function setupSteps(setup: Overview["setup"]) {
       done: setup.hasProvider,
       href: "/providers",
       action: "Add provider",
+      allowed: canManageProviders,
     },
     {
       key: "trigger",
@@ -33,6 +41,7 @@ export function setupSteps(setup: Overview["setup"]) {
       done: setup.activeTriggers > 0,
       href: "/triggers",
       action: "Review triggers",
+      allowed: canManageTriggers,
     },
     {
       key: "session",
@@ -42,15 +51,18 @@ export function setupSteps(setup: Overview["setup"]) {
       done: setup.hasSession,
       href: "/sessions",
       action: "Open sessions",
+      allowed: () => true,
     },
   ];
 }
 
 export function SetupChecklist({
   setup,
+  role,
   onDismiss,
 }: {
   setup: Overview["setup"];
+  role: WorkspaceRole;
   onDismiss?: () => void;
 }) {
   const steps = setupSteps(setup);
@@ -136,7 +148,7 @@ export function SetupChecklist({
                 </p>
               </div>
             </div>
-            {!step.done && (
+            {!step.done && step.allowed(role) && (
               <Button
                 variant={step.key === next?.key ? "default" : "outline"}
                 size="sm"

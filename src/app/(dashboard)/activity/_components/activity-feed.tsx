@@ -3,7 +3,7 @@
 import { keepPreviousData } from "@tanstack/react-query";
 import { ActivityIcon } from "lucide-react";
 import Link from "next/link";
-import { useState } from "react";
+import { useSearchParams } from "next/navigation";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
@@ -15,12 +15,16 @@ import {
   EmptyMedia,
   EmptyTitle,
 } from "@/components/ui/empty";
-import { CONNECTORS, type ConnectorId } from "@/lib/connectors";
+import {
+  CONNECTORS,
+  type ConnectorId,
+  connectorIdSchema,
+} from "@/lib/connectors";
 import { getErrorMessage } from "@/lib/errors";
 import { cn } from "@/lib/utils";
 import { api } from "@/trpc/react";
 
-import { groupByDay } from "./activity-format";
+import { groupByDay } from "@/lib/format";
 import { summarizeThread } from "./activity-meta";
 import { ActivitySkeleton } from "./activity-skeleton";
 import { ActivityThreadItem } from "./activity-thread";
@@ -58,12 +62,10 @@ function EmptyActivity({ connector }: { connector: ConnectorId | null }) {
   );
 }
 
-export function ActivityFeed({
-  connector: initialConnector,
-}: {
-  connector: ConnectorId | null;
-}) {
-  const [connector, setConnector] = useState(initialConnector);
+export function ActivityFeed() {
+  const connector =
+    connectorIdSchema.safeParse(useSearchParams().get("connector")).data ??
+    null;
   const activity = api.activity.list.useInfiniteQuery(
     { connector },
     {
@@ -77,7 +79,6 @@ export function ActivityFeed({
   );
 
   const changeConnector = (next: ConnectorId | null) => {
-    setConnector(next);
     window.history.replaceState(
       null,
       "",

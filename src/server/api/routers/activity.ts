@@ -5,7 +5,7 @@ import type { Prisma } from "@/generated/prisma/client";
 import { activityDetailsSchema } from "@/lib/activity";
 import { connectorIdSchema } from "@/lib/connectors";
 import { createTRPCRouter, privateProcedure } from "@/server/api/trpc";
-import { getWorkspaceRole } from "@/server/connectors";
+import { getWorkspaceRole } from "@/server/workspace";
 
 const PAGE_SIZE = 30;
 const FOLLOW_UP_LIMIT = 50;

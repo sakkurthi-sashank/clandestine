@@ -7,20 +7,11 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip";
 import { CONNECTORS } from "@/lib/connectors";
-import { cn } from "@/lib/utils";
+import { cn, getInitials } from "@/lib/utils";
 
-import { formatTime, formatTimestamp } from "./activity-format";
+import { formatTime, formatTimestamp } from "@/lib/format";
 import { ACTIVITY_STATUSES, ACTIVITY_TYPES } from "./activity-meta";
 import type { ActivityEntry, ActivityStatus } from "./types";
-
-function initials(name: string) {
-  return name
-    .split(/\s+/)
-    .map((part) => part.charAt(0))
-    .slice(0, 2)
-    .join("")
-    .toUpperCase();
-}
 
 export function ActivityAvatar({ entry }: { entry: ActivityEntry }) {
   const connector = entry.connector ? CONNECTORS[entry.connector] : null;
@@ -44,7 +35,7 @@ export function ActivityAvatar({ entry }: { entry: ActivityEntry }) {
       <Avatar>
         {entry.actor.image && <AvatarImage src={entry.actor.image} alt="" />}
         <AvatarFallback className="text-xs font-medium">
-          {initials(entry.actor.name)}
+          {getInitials(entry.actor.name)}
         </AvatarFallback>
       </Avatar>
       {connector && (

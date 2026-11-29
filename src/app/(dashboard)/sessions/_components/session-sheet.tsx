@@ -24,11 +24,8 @@ import { getErrorMessage } from "@/lib/errors";
 import { AGENTS } from "@/lib/providers";
 import { api } from "@/trpc/react";
 
-import {
-  formatDuration,
-  formatTimestamp,
-} from "../../activity/_components/activity-format";
-import { SESSION_STATUSES, formatCost, isActive } from "./session-meta";
+import { formatDuration, formatTimestamp, formatCurrency } from "@/lib/format";
+import { SESSION_STATUSES, isActive } from "./session-meta";
 import { SessionStatusIcon } from "./session-status";
 import { StopSessionDialog } from "./stop-session-dialog";
 import type { SessionDetail } from "./types";
@@ -40,7 +37,8 @@ function Details({ session }: { session: SessionDetail }) {
     session.startedAt ?? session.createdAt,
     session.finishedAt,
   );
-  const cost = formatCost(session.costUsd);
+  const cost =
+    session.costUsd === null ? null : formatCurrency(session.costUsd);
   const tokens =
     session.inputTokens !== null || session.outputTokens !== null
       ? `${(session.inputTokens ?? 0).toLocaleString()} in, ${(session.outputTokens ?? 0).toLocaleString()} out`
@@ -152,8 +150,10 @@ export function SessionSheet({
   onOpenChange: (open: boolean) => void;
 }) {
   const [stopping, setStopping] = useState(false);
+  const [shownId, setShownId] = useState(sessionId);
+  if (sessionId && sessionId !== shownId) setShownId(sessionId);
   const detail = api.sessions.get.useQuery(
-    { workspaceId, id: sessionId ?? "" },
+    { workspaceId, id: shownId ?? "" },
     {
       enabled: Boolean(sessionId),
       refetchInterval: (query) =>
@@ -182,7 +182,7 @@ export function SessionSheet({
           </SheetDescription>
         </SheetHeader>
 
-        {detail.isPending && sessionId ? (
+        {detail.isPending && shownId ? (
           <div className="flex flex-col gap-3 px-4" aria-busy="true">
             {Array.from({ length: 5 }, (_, row) => (
               <Skeleton key={row} className="h-4 w-full" />

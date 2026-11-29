@@ -32,7 +32,10 @@ export function StopSessionDialog({
     onSuccess: async () => {
       onOpenChange(false);
       toast.success("Session stopped");
-      await utils.sessions.invalidate();
+      await Promise.all([
+        utils.sessions.invalidate(),
+        utils.dashboard.invalidate(),
+      ]);
     },
     onError: (error) =>
       toast.error(getErrorMessage(error, "Couldn't stop the session.")),

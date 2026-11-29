@@ -6,6 +6,8 @@ import { useState } from "react";
 import { cn } from "@/lib/utils";
 
 const SEPARATORS = /[,\n]+/;
+const MAX_VALUES = 20;
+const MAX_LENGTH = 200;
 
 export function TagsInput({
   id,
@@ -29,11 +31,15 @@ export function TagsInput({
   const [draft, setDraft] = useState("");
 
   const commit = (text: string) => {
-    const entries = text
-      .split(SEPARATORS)
-      .map((entry) => entry.trim())
-      .filter(Boolean);
-    if (entries.length) onChange([...new Set([...value, ...entries])]);
+    const next = [...value];
+    for (const entry of text.split(SEPARATORS)) {
+      const trimmed = entry.trim().slice(0, MAX_LENGTH);
+      const seen = next.some(
+        (item) => item.toLowerCase() === trimmed.toLowerCase(),
+      );
+      if (trimmed && !seen) next.push(trimmed);
+    }
+    if (next.length > value.length) onChange(next.slice(0, MAX_VALUES));
     setDraft("");
   };
 
@@ -59,6 +65,7 @@ export function TagsInput({
           <span className="truncate">{entry}</span>
           <button
             type="button"
+            disabled={disabled}
             aria-label={`Remove ${entry}`}
             className="hover:bg-foreground/10 focus-visible:ring-ring/50 flex size-4 cursor-pointer items-center justify-center rounded-sm outline-none focus-visible:ring-2"
             onClick={(event) => {
@@ -78,6 +85,7 @@ export function TagsInput({
         autoComplete="off"
         aria-label={ariaLabel}
         aria-invalid={invalid}
+        maxLength={MAX_LENGTH}
         placeholder={value.length === 0 ? placeholder : ""}
         className="placeholder:text-muted-foreground h-6 min-w-24 flex-1 bg-transparent px-1 outline-none"
         onChange={(event) => {
@@ -86,6 +94,7 @@ export function TagsInput({
           else setDraft(text);
         }}
         onKeyDown={(event) => {
+          if (event.nativeEvent.isComposing) return;
           if (event.key === "Enter" && draft.trim()) {
             event.preventDefault();
             commit(draft);
@@ -93,6 +102,12 @@ export function TagsInput({
           if (event.key === "Backspace" && !draft && value.length > 0) {
             remove(value[value.length - 1]!);
           }
+        }}
+        onPaste={(event) => {
+          const text = event.clipboardData.getData("text");
+          if (!SEPARATORS.test(text)) return;
+          event.preventDefault();
+          commit(`${draft}${text}`);
         }}
         onBlur={() => commit(draft)}
       />

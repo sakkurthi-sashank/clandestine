@@ -11,10 +11,9 @@ import { api } from "@/trpc/react";
 import { WorkspaceOnboarding } from "./workspace-onboarding";
 
 export function WorkspaceGate({ children }: { children: React.ReactNode }) {
-  const utils = api.useUtils();
   const workspaces = api.workspace.list.useQuery();
   const setActive = api.workspace.setActive.useMutation({
-    onSuccess: () => utils.invalidate(),
+    onSuccess: () => window.location.reload(),
   });
 
   const fallbackId =

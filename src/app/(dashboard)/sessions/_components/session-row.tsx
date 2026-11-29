@@ -1,27 +1,17 @@
 "use client";
 
+import { format, isToday } from "date-fns";
 import Link from "next/link";
 
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { CONNECTORS } from "@/lib/connectors";
 import { AGENTS } from "@/lib/providers";
 
-import {
-  formatDuration,
-  formatTime,
-} from "../../activity/_components/activity-format";
-import { SESSION_STATUSES, formatCost } from "./session-meta";
+import { formatDuration, formatTime, formatCurrency } from "@/lib/format";
+import { getInitials } from "@/lib/utils";
+import { SESSION_STATUSES } from "./session-meta";
 import { SessionStatusIcon } from "./session-status";
 import type { SessionSummary } from "./types";
-
-function initials(name: string) {
-  return name
-    .split(/\s+/)
-    .map((part) => part.charAt(0))
-    .slice(0, 2)
-    .join("")
-    .toUpperCase();
-}
 
 function SessionAvatar({ session }: { session: SessionSummary }) {
   const connector = session.connector ? CONNECTORS[session.connector] : null;
@@ -42,7 +32,7 @@ function SessionAvatar({ session }: { session: SessionSummary }) {
           <AvatarImage src={session.actor.image} alt="" />
         )}
         <AvatarFallback className="text-xs font-medium">
-          {initials(session.actor.name)}
+          {getInitials(session.actor.name)}
         </AvatarFallback>
       </Avatar>
       {connector && (
@@ -62,11 +52,13 @@ export function SessionRow({
   now,
   onOpen,
   href,
+  withDate = false,
 }: {
   session: SessionSummary;
   now: number;
   onOpen?: () => void;
   href?: string;
+  withDate?: boolean;
 }) {
   const duration =
     session.status === "QUEUED"
@@ -75,7 +67,8 @@ export function SessionRow({
           session.startedAt ?? session.createdAt,
           session.finishedAt,
         );
-  const cost = formatCost(session.costUsd);
+  const cost =
+    session.costUsd === null ? null : formatCurrency(session.costUsd);
 
   const content = (
     <>
@@ -105,7 +98,9 @@ export function SessionRow({
           dateTime={session.createdAt.toISOString()}
           className="tabular-nums"
         >
-          {formatTime(session.createdAt, now)}
+          {withDate && !isToday(session.createdAt)
+            ? format(session.createdAt, "MMM d, h:mm a")
+            : formatTime(session.createdAt, now)}
         </time>
         <span className="flex items-center gap-1.5">
           <SessionStatusIcon status={session.status} className="size-3" />

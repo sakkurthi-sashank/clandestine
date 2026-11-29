@@ -10,6 +10,7 @@ import {
 } from "lucide-react";
 import { useId, useMemo, useRef } from "react";
 import { type Control, Controller, useForm, useWatch } from "react-hook-form";
+import { toast } from "sonner";
 import { z } from "zod";
 
 import { Note } from "@/components/note";
@@ -45,7 +46,10 @@ import {
 } from "@/lib/providers";
 
 import { SecretInput } from "./secret-input";
-import { segmentedClassName, segmentedItemClassName } from "./segmented";
+import {
+  segmentedClassName,
+  segmentedItemClassName,
+} from "../../_components/segmented";
 
 const MAX_UPLOAD_BYTES = 20_000;
 
@@ -88,7 +92,12 @@ function UploadButton({
         onChange={async (event) => {
           const file = event.target.files?.[0];
           event.target.value = "";
-          if (file && file.size <= MAX_UPLOAD_BYTES) onLoad(await file.text());
+          if (!file) return;
+          if (file.size > MAX_UPLOAD_BYTES) {
+            toast.error("That file is too large. Paste the key instead.");
+            return;
+          }
+          onLoad(await file.text());
         }}
       />
     </>

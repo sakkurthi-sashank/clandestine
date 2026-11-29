@@ -20,6 +20,7 @@ import {
   useSidebar,
 } from "@/components/ui/sidebar";
 import { WorkspaceAvatar } from "@/components/workspace-avatar";
+import { useEnterWorkspace } from "@/hooks/use-enter-workspace";
 import { getErrorMessage } from "@/lib/errors";
 import { api } from "@/trpc/react";
 
@@ -27,12 +28,12 @@ import { CreateWorkspaceDialog } from "../workspace/create-workspace-dialog";
 
 export function WorkspaceSwitcher() {
   const { isMobile, setOpenMobile } = useSidebar();
-  const utils = api.useUtils();
   const [createOpen, setCreateOpen] = useState(false);
   const { data } = api.workspace.list.useQuery();
 
+  const enterWorkspace = useEnterWorkspace();
   const setActive = api.workspace.setActive.useMutation({
-    onSuccess: () => utils.invalidate(),
+    onSuccess: enterWorkspace,
     onError: (error) =>
       toast.error(getErrorMessage(error, "Couldn't switch workspace.")),
   });
@@ -50,6 +51,7 @@ export function WorkspaceSwitcher() {
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <SidebarMenuButton
+              disabled={setActive.isPending}
               tooltip={current.name}
               className="text-sidebar-foreground hover:bg-sidebar-accent/60 data-[state=open]:bg-sidebar-accent cursor-pointer gap-2 pl-1.5 text-[13px] font-medium transition-[width,height,padding,color,background-color] duration-150 group-data-[collapsible=icon]:p-1.5!"
             >
@@ -78,6 +80,7 @@ export function WorkspaceSwitcher() {
               {workspaces.map((workspace) => (
                 <DropdownMenuItem
                   key={workspace.id}
+                  disabled={setActive.isPending}
                   className="cursor-pointer"
                   onSelect={() => {
                     closeMobile();

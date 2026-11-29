@@ -17,7 +17,7 @@ import {
 import { getErrorMessage } from "@/lib/errors";
 import { api } from "@/trpc/react";
 
-import { groupByDay } from "../../activity/_components/activity-format";
+import { groupByDay } from "@/lib/format";
 import { isActive } from "./session-meta";
 import { SessionRow } from "./session-row";
 import { SessionSheet } from "./session-sheet";

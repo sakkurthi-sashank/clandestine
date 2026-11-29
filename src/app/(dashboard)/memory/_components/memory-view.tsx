@@ -61,7 +61,10 @@ export function MemoryView({
     open: boolean;
     memory: Memory | null;
   }>({ open: initialAdd, memory: null });
-  const [deleting, setDeleting] = useState<Memory | null>(null);
+  const [deleting, setDeleting] = useState<{
+    open: boolean;
+    memory: Memory | null;
+  }>({ open: false, memory: null });
 
   const approve = api.memory.approve.useMutation({
     onSuccess: async () => {
@@ -71,8 +74,10 @@ export function MemoryView({
         utils.dashboard.invalidate(),
       ]);
     },
-    onError: (error) =>
-      toast.error(getErrorMessage(error, "Couldn't save the memory.")),
+    onError: (error) => {
+      toast.error(getErrorMessage(error, "Couldn't save the memory."));
+      void utils.memory.list.invalidate();
+    },
   });
 
   const data = list.data;
@@ -103,7 +108,7 @@ export function MemoryView({
         <MemorySkeleton />
       </>
     );
-  if (list.error)
+  if (list.error && !data)
     return (
       <>
         {header}
@@ -143,7 +148,7 @@ export function MemoryView({
     if (action === "approve")
       approve.mutate({ workspaceId: data.workspaceId, id: memory.id });
     else if (action === "edit") setEditing({ open: true, memory });
-    else setDeleting(memory);
+    else setDeleting({ open: true, memory });
   };
   const sharedMemorySize = saved
     .filter((memory) => !memory.repository)
@@ -340,11 +345,11 @@ export function MemoryView({
       )}
       <DeleteMemoryDialog
         workspaceId={data.workspaceId}
-        memory={deleting}
-        open={deleting !== null}
-        onOpenChange={(open) => {
-          if (!open) setDeleting(null);
-        }}
+        memory={deleting.memory}
+        open={deleting.open}
+        onOpenChange={(open) =>
+          setDeleting((current) => ({ ...current, open }))
+        }
       />
     </>
   );

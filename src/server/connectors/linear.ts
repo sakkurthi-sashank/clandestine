@@ -185,6 +185,14 @@ function getActivity(
   };
 }
 
+async function issueLabels(accessToken: string, issueId?: string | null) {
+  if (!issueId) return [];
+  const issue = await new LinearClient({ accessToken }).issue(issueId);
+  const labels = await issue.labels();
+  while (labels.pageInfo.hasNextPage) await labels.fetchNext();
+  return labels.nodes.map(({ name }) => name);
+}
+
 export const linear: OAuthConnector = {
   id: "linear",
   ...oauth2Tokens({
@@ -259,7 +267,20 @@ export const linear: OAuthConnector = {
       type: `${type}.${action}`,
       revoked: type === "OAuthApp" && action === "revoked",
       activity: getActivity(payload),
-      trigger: trigger ? async () => trigger : undefined,
+      trigger: trigger
+        ? async (accessToken) => {
+            trigger.values.labels = await issueLabels(
+              accessToken,
+              "agentSession" in payload
+                ? payload.agentSession.issueId
+                : undefined,
+            ).catch((error: unknown) => {
+              console.error("Couldn't load Linear issue labels", error);
+              return undefined;
+            });
+            return trigger;
+          }
+        : undefined,
     };
   },
   async acknowledge(accessToken, replyTo) {

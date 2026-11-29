@@ -6,8 +6,8 @@ import type { Prisma } from "@/generated/prisma/client";
 import { connectorIdSchema } from "@/lib/connectors";
 import { AGENT_IDS } from "@/lib/providers";
 import { createTRPCRouter, privateProcedure } from "@/server/api/trpc";
-import { getWorkspaceRole } from "@/server/connectors";
 import { cancelSession, reconcileSessions } from "@/server/sessions";
+import { getWorkspaceRole } from "@/server/workspace";
 
 const PAGE_SIZE = 30;
 

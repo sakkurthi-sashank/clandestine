@@ -11,7 +11,7 @@ import {
 } from "@/components/ui/card";
 import type { Connector } from "@/lib/connectors";
 
-import { ConnectorTile } from "./connector-tile";
+import { IconTile } from "../../_components/icon-tile";
 import type { ConnectorConnection } from "./types";
 
 function StatusBadge({ status }: { status: ConnectorConnection["status"] }) {
@@ -46,9 +46,9 @@ export function ConnectorCard({
   return (
     <Card size="sm" className="w-full">
       <CardHeader>
-        <ConnectorTile>
+        <IconTile className="size-10 [&_svg]:size-5">
           <Icon />
-        </ConnectorTile>
+        </IconTile>
         <CardAction className="flex h-8 items-center">{children}</CardAction>
       </CardHeader>
       <CardContent className="flex flex-col gap-1">

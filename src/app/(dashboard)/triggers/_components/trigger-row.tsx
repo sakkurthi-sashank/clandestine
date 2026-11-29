@@ -6,7 +6,7 @@ import Link from "next/link";
 import { Badge } from "@/components/ui/badge";
 import { Switch } from "@/components/ui/switch";
 
-import { ProviderTile } from "../../providers/_components/provider-tile";
+import { IconTile } from "../../_components/icon-tile";
 import { connectorOf, summarizeTrigger } from "./trigger-meta";
 import type { Trigger } from "./types";
 
@@ -25,9 +25,9 @@ export function TriggerRow({
 
   return (
     <li className="hover:bg-accent/60 relative flex items-center gap-3 px-4 py-3 transition-colors duration-150">
-      <ProviderTile>
+      <IconTile>
         <connector.icon />
-      </ProviderTile>
+      </IconTile>
       <div className="min-w-0 flex-1">
         <div className="flex h-5 items-center gap-2">
           <Link

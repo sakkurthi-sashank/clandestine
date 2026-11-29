@@ -4,11 +4,8 @@ import { z } from "zod";
 import { CONNECTORS, connectorIdSchema } from "@/lib/connectors";
 import { canManageConnectors } from "@/lib/workspace";
 import { createTRPCRouter, privateProcedure } from "@/server/api/trpc";
-import {
-  AVAILABLE_CONNECTORS,
-  getWorkspaceRole,
-  revokeTokens,
-} from "@/server/connectors";
+import { AVAILABLE_CONNECTORS, revokeTokens } from "@/server/connectors";
+import { getWorkspaceRole } from "@/server/workspace";
 
 const connectorInput = z.object({
   workspaceId: z.string().min(1),

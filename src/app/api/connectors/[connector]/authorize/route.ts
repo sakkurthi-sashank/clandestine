@@ -4,10 +4,10 @@ import { auth } from "@/lib/auth";
 import { canManageConnectors } from "@/lib/workspace";
 import {
   getOAuthConnector,
-  getWorkspaceRole,
   returnToConnectors,
   startAuthorization,
 } from "@/server/connectors";
+import { getWorkspaceRole } from "@/server/workspace";
 
 export async function GET(
   request: NextRequest,
