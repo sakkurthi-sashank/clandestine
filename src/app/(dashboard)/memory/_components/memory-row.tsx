@@ -3,173 +3,159 @@
 import { formatDistanceToNowStrict } from "date-fns";
 import {
   ArrowUpRightIcon,
-  BrainIcon,
+  CheckIcon,
+  GitBranchIcon,
   MoreHorizontalIcon,
   PencilIcon,
-  PencilLineIcon,
   Trash2Icon,
 } from "lucide-react";
 import Link from "next/link";
 
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
   DropdownMenuContent,
+  DropdownMenuGroup,
   DropdownMenuItem,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { CONNECTORS } from "@/lib/connectors";
+import { cn } from "@/lib/utils";
 
 import type { Memory } from "./types";
 
 export type MemoryAction = "edit" | "delete" | "approve" | "dismiss";
 
-function SourceIcon({ memory }: { memory: Memory }) {
-  const Icon =
-    memory.source === "mention" && memory.connector
-      ? CONNECTORS[memory.connector].icon
-      : memory.source === "session"
-        ? BrainIcon
-        : PencilLineIcon;
-
-  return (
-    <span className="bg-background text-muted-foreground flex size-8 shrink-0 items-center justify-center rounded-md border [&_svg]:size-4">
-      <Icon strokeWidth={1.75} />
-    </span>
-  );
-}
-
-function provenance(memory: Memory) {
-  if (memory.source === "mention") {
-    const where = memory.connector
-      ? CONNECTORS[memory.connector].name
-      : "a thread";
-    return `${memory.authorName ?? "Someone"} asked in ${where}`;
-  }
-  if (memory.source === "session") {
-    const subject = memory.session?.context ?? memory.session?.title;
-    const learned = subject ? `Learned on ${subject}` : "Learned in a session";
-    return memory.status === "ACTIVE" && memory.createdBy
-      ? `${learned}, approved by ${memory.createdBy.name}`
-      : learned;
-  }
+function sourceLabel(memory: Memory) {
+  if (memory.source === "session") return "From session";
+  if (memory.source === "mention")
+    return memory.connector
+      ? `From ${CONNECTORS[memory.connector].name}`
+      : "From thread";
   return `Added by ${memory.createdBy?.name ?? memory.authorName ?? "a teammate"}`;
 }
 
 export function MemoryRow({
   memory,
   onAction,
+  disabled = false,
+  saving = false,
 }: {
   memory: Memory;
   onAction: (action: MemoryAction) => void;
+  disabled?: boolean;
+  saving?: boolean;
 }) {
   const suggested = memory.status === "SUGGESTED";
   const sourceHref = memory.sessionId
     ? `/sessions?session=${memory.sessionId}`
     : memory.sourceUrl;
+  const source = sourceLabel(memory);
 
   return (
     <li
-      className={
-        suggested
-          ? "flex flex-col gap-3 px-4 py-3 sm:flex-row sm:items-start"
-          : "flex items-start gap-3 px-4 py-3"
-      }
+      className={cn(
+        "flex gap-3 px-5 py-5 sm:gap-5",
+        suggested ? "flex-col sm:flex-row sm:items-start" : "items-start",
+      )}
+      aria-busy={saving}
     >
-      <div className="flex min-w-0 flex-1 gap-3">
-        <SourceIcon memory={memory} />
-        <div className="flex min-w-0 flex-1 flex-col gap-1.5">
-          <p className="text-sm leading-6 wrap-break-word whitespace-pre-line">
-            {memory.content}
-          </p>
-          <div className="text-muted-foreground flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
-            <Badge variant="outline" className="font-normal">
-              {memory.repository ?? "Every repository"}
-            </Badge>
-            <span>{provenance(memory)}</span>
-            <span aria-hidden>·</span>
-            <time dateTime={memory.createdAt.toISOString()}>
-              {formatDistanceToNowStrict(memory.createdAt, { addSuffix: true })}
-            </time>
-            {sourceHref && (
-              <>
-                <span aria-hidden>·</span>
-                <Link
-                  href={sourceHref}
-                  target={memory.sessionId ? undefined : "_blank"}
-                  rel={memory.sessionId ? undefined : "noreferrer"}
-                  className="hover:text-foreground focus-visible:ring-ring/50 inline-flex items-center gap-0.5 rounded-sm transition-colors duration-150 outline-none focus-visible:ring-2"
-                >
-                  {memory.sessionId ? "View session" : "View source"}
-                  {!memory.sessionId && (
-                    <ArrowUpRightIcon strokeWidth={1.75} className="size-3" />
-                  )}
-                </Link>
-              </>
+      <div className="flex min-w-0 flex-1 flex-col gap-2.5">
+        <p className="text-sm leading-6 wrap-anywhere whitespace-pre-line">
+          {memory.content}
+        </p>
+        <div className="text-muted-foreground flex flex-wrap items-center gap-x-2 gap-y-1 text-xs leading-5">
+          <span className="inline-flex min-w-0 items-center gap-1.5 wrap-anywhere">
+            {memory.repository && (
+              <GitBranchIcon
+                aria-hidden
+                className="size-3 shrink-0"
+                strokeWidth={1.75}
+              />
             )}
-          </div>
+            {memory.repository ?? "All repositories"}
+          </span>
+          <span aria-hidden>·</span>
+          {sourceHref ? (
+            <Link
+              href={sourceHref}
+              target={memory.sessionId ? undefined : "_blank"}
+              rel={memory.sessionId ? undefined : "noreferrer"}
+              title={memory.session?.context ?? memory.session?.title ?? source}
+              className="hover:text-foreground focus-visible:ring-ring/50 inline-flex items-center gap-1 rounded-sm transition-colors duration-150 outline-none focus-visible:ring-2"
+            >
+              {source}
+              <ArrowUpRightIcon
+                aria-hidden
+                strokeWidth={1.75}
+                className="size-3"
+              />
+            </Link>
+          ) : (
+            <span className="wrap-anywhere">{source}</span>
+          )}
+          <span aria-hidden>·</span>
+          <time
+            dateTime={memory.createdAt.toISOString()}
+            title={memory.createdAt.toLocaleString()}
+          >
+            {formatDistanceToNowStrict(memory.createdAt, { addSuffix: true })}
+          </time>
         </div>
       </div>
-      {suggested ? (
-        <div className="flex shrink-0 gap-2 pl-11 sm:pl-0">
-          <Button
-            variant="ghost"
-            size="sm"
-            className="cursor-pointer"
-            onClick={() => onAction("dismiss")}
-          >
-            Dismiss
-          </Button>
+      <div className="flex shrink-0 items-center justify-end gap-2">
+        {suggested && (
           <Button
             variant="outline"
             size="sm"
             className="cursor-pointer"
-            onClick={() => onAction("edit")}
-          >
-            Edit
-          </Button>
-          <Button
-            size="sm"
-            className="cursor-pointer"
+            disabled={disabled}
+            loading={saving}
             onClick={() => onAction("approve")}
           >
-            Remember
+            {!saving && (
+              <CheckIcon data-icon="inline-start" strokeWidth={1.75} />
+            )}
+            Save memory
           </Button>
-        </div>
-      ) : (
+        )}
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <Button
               variant="ghost"
               size="icon-sm"
-              className="shrink-0 cursor-pointer"
-              aria-label="Memory actions"
+              className="cursor-pointer"
+              disabled={disabled}
+              aria-label={suggested ? "Suggestion actions" : "Memory actions"}
             >
               <MoreHorizontalIcon strokeWidth={1.75} />
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="w-44">
-            <DropdownMenuItem
-              className="cursor-pointer"
-              onSelect={() => onAction("edit")}
-            >
-              <PencilIcon strokeWidth={1.75} />
-              Edit
-            </DropdownMenuItem>
+            <DropdownMenuGroup>
+              <DropdownMenuItem
+                className="cursor-pointer"
+                onSelect={() => onAction("edit")}
+              >
+                <PencilIcon strokeWidth={1.75} />
+                {suggested ? "Edit suggestion" : "Edit memory"}
+              </DropdownMenuItem>
+            </DropdownMenuGroup>
             <DropdownMenuSeparator />
-            <DropdownMenuItem
-              variant="destructive"
-              className="cursor-pointer"
-              onSelect={() => onAction("delete")}
-            >
-              <Trash2Icon strokeWidth={1.75} />
-              Delete
-            </DropdownMenuItem>
+            <DropdownMenuGroup>
+              <DropdownMenuItem
+                variant="destructive"
+                className="cursor-pointer"
+                onSelect={() => onAction(suggested ? "dismiss" : "delete")}
+              >
+                <Trash2Icon strokeWidth={1.75} />
+                {suggested ? "Dismiss suggestion" : "Delete memory"}
+              </DropdownMenuItem>
+            </DropdownMenuGroup>
           </DropdownMenuContent>
         </DropdownMenu>
-      )}
+      </div>
     </li>
   );
 }

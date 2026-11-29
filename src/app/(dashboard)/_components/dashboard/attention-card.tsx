@@ -1,5 +1,5 @@
 import {
-  BrainIcon,
+  BookmarkIcon,
   CableIcon,
   CircleCheckIcon,
   CircleXIcon,
@@ -74,10 +74,10 @@ function attentionItems(overview: Overview): Item[] {
       ? [
           {
             key: "memory",
-            icon: BrainIcon,
+            icon: BookmarkIcon,
             title: `${memory.suggested} memory ${memory.suggested === 1 ? "suggestion" : "suggestions"} to review`,
             detail: "Clandestine noticed things it could remember next time.",
-            href: "/memory",
+            href: "/memory?view=suggestions",
             action: "Review",
             tone: "neutral" as const,
           },

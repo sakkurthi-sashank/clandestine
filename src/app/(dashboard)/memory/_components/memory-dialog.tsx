@@ -1,6 +1,7 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
+import { useState } from "react";
 import { Controller, useForm, useWatch } from "react-hook-form";
 import { toast } from "sonner";
 
@@ -18,9 +19,18 @@ import {
   Field,
   FieldDescription,
   FieldError,
+  FieldGroup,
   FieldLabel,
 } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { getErrorMessage } from "@/lib/errors";
 import {
@@ -37,40 +47,47 @@ export function MemoryDialog({
   memory,
   open,
   onOpenChange,
+  onCreated,
 }: {
   workspaceId: string;
   memory: Memory | null;
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  onCreated: () => void;
 }) {
   const utils = api.useUtils();
+  const suggested = memory?.status === "SUGGESTED";
+  const [scope, setScope] = useState(memory?.repository ? "repository" : "all");
   const form = useForm<MemoryInput>({
     resolver: zodResolver(memoryInputSchema),
-    values: {
+    defaultValues: {
       content: memory?.content ?? "",
       repository: memory?.repository ?? "",
     },
   });
   const content = useWatch({ control: form.control, name: "content" });
-
   const onSuccess = async (message: string) => {
     onOpenChange(false);
-    form.reset();
     toast.success(message);
-    await utils.memory.list.invalidate();
-    await utils.dashboard.invalidate();
+    await Promise.all([
+      utils.memory.list.invalidate(),
+      utils.dashboard.invalidate(),
+    ]);
   };
   const onError = (error: unknown) =>
-    form.setError("content", {
+    form.setError("root", {
       message: getErrorMessage(error, "Couldn't save the memory."),
     });
-
   const create = api.memory.create.useMutation({
-    onSuccess: () => onSuccess("Clandestine will remember that"),
+    onSuccess: async () => {
+      onCreated();
+      await onSuccess("Memory saved");
+    },
     onError,
   });
   const update = api.memory.update.useMutation({
-    onSuccess: () => onSuccess("Memory updated"),
+    onSuccess: () =>
+      onSuccess(suggested ? "Suggestion updated" : "Memory updated"),
     onError,
   });
   const saving = create.isPending || update.isPending;
@@ -79,81 +96,148 @@ export function MemoryDialog({
     <Dialog
       open={open}
       onOpenChange={(next) => {
-        if (!next) form.reset();
-        onOpenChange(next);
+        if (!saving) onOpenChange(next);
       }}
     >
-      <DialogContent className="sm:max-w-lg">
+      <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-lg">
         <form
           noValidate
-          className="flex flex-col gap-5"
-          onSubmit={form.handleSubmit((values) =>
-            memory
-              ? update.mutate({ workspaceId, id: memory.id, values })
-              : create.mutate({ workspaceId, values }),
-          )}
+          className="flex flex-col gap-6"
+          onSubmit={form.handleSubmit((values) => {
+            if (scope === "repository" && !values.repository) {
+              form.setError(
+                "repository",
+                { message: "Enter a repository in owner/name format." },
+                { shouldFocus: true },
+              );
+              return;
+            }
+            form.clearErrors("root");
+            if (memory) update.mutate({ workspaceId, id: memory.id, values });
+            else create.mutate({ workspaceId, values });
+          })}
         >
           <DialogHeader>
-            <DialogTitle>{memory ? "Edit memory" : "Add a memory"}</DialogTitle>
+            <DialogTitle>
+              {suggested
+                ? "Edit suggestion"
+                : memory
+                  ? "Edit memory"
+                  : "Add memory"}
+            </DialogTitle>
             <DialogDescription>
-              One fact, preference or decision Clandestine should keep in mind
-              in every session.
+              {suggested
+                ? "Refine this suggestion. It won’t be used until you save it from Suggestions."
+                : "Save a preference, convention, or decision for future sessions."}
             </DialogDescription>
           </DialogHeader>
-          <Controller
-            name="content"
-            control={form.control}
-            render={({ field, fieldState }) => (
-              <Field data-invalid={fieldState.invalid}>
-                <FieldLabelWithCount
-                  htmlFor="memory-content"
-                  count={content.length}
-                  max={MEMORY_MAX_LENGTH}
+          <FieldGroup>
+            <Controller
+              name="content"
+              control={form.control}
+              render={({ field, fieldState }) => (
+                <Field data-invalid={fieldState.invalid}>
+                  <FieldLabelWithCount
+                    htmlFor="memory-content"
+                    count={content.length}
+                    max={MEMORY_MAX_LENGTH}
+                  >
+                    What should Clandestine remember?
+                  </FieldLabelWithCount>
+                  <Textarea
+                    {...field}
+                    id="memory-content"
+                    rows={5}
+                    maxLength={MEMORY_MAX_LENGTH}
+                    autoFocus
+                    placeholder="Use pnpm for all packages in this workspace."
+                    disabled={saving}
+                    aria-invalid={fieldState.invalid}
+                    aria-describedby={
+                      fieldState.invalid ? "memory-content-error" : undefined
+                    }
+                  />
+                  {fieldState.invalid && (
+                    <FieldError
+                      id="memory-content-error"
+                      errors={[fieldState.error]}
+                    />
+                  )}
+                </Field>
+              )}
+            />
+            <Field>
+              <FieldLabel htmlFor="memory-scope">Applies to</FieldLabel>
+              <Select
+                value={scope}
+                disabled={saving}
+                onValueChange={(value) => {
+                  setScope(value);
+                  form.clearErrors("repository");
+                  if (value === "all") form.setValue("repository", "");
+                }}
+              >
+                <SelectTrigger
+                  id="memory-scope"
+                  className="w-full cursor-pointer"
+                  aria-describedby="memory-scope-description"
                 >
-                  What should Clandestine remember?
-                </FieldLabelWithCount>
-                <Textarea
-                  {...field}
-                  id="memory-content"
-                  rows={4}
-                  maxLength={MEMORY_MAX_LENGTH}
-                  autoFocus
-                  placeholder="We use pnpm, never npm. Run pnpm typecheck before opening a pull request."
-                  disabled={saving}
-                  aria-invalid={fieldState.invalid}
-                  className="text-[13px] leading-5"
-                />
-                {fieldState.invalid && (
-                  <FieldError errors={[fieldState.error]} />
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectGroup>
+                    <SelectItem value="all" className="cursor-pointer">
+                      All repositories
+                    </SelectItem>
+                    <SelectItem value="repository" className="cursor-pointer">
+                      A specific repository
+                    </SelectItem>
+                  </SelectGroup>
+                </SelectContent>
+              </Select>
+              <FieldDescription id="memory-scope-description">
+                {scope === "all"
+                  ? "Shared context for this workspace."
+                  : "Context for work in this repository."}
+              </FieldDescription>
+            </Field>
+            {scope === "repository" && (
+              <Controller
+                name="repository"
+                control={form.control}
+                render={({ field, fieldState }) => (
+                  <Field data-invalid={fieldState.invalid}>
+                    <FieldLabel htmlFor="memory-repository">
+                      Repository
+                    </FieldLabel>
+                    <Input
+                      {...field}
+                      id="memory-repository"
+                      placeholder="owner/repository"
+                      autoComplete="off"
+                      spellCheck={false}
+                      disabled={saving}
+                      aria-invalid={fieldState.invalid}
+                      aria-describedby={
+                        fieldState.invalid
+                          ? "memory-repository-error"
+                          : undefined
+                      }
+                    />
+                    {fieldState.invalid && (
+                      <FieldError
+                        id="memory-repository-error"
+                        errors={[fieldState.error]}
+                      />
+                    )}
+                  </Field>
                 )}
-              </Field>
+              />
             )}
-          />
-          <Controller
-            name="repository"
-            control={form.control}
-            render={({ field, fieldState }) => (
-              <Field data-invalid={fieldState.invalid}>
-                <FieldLabel htmlFor="memory-repository">Repository</FieldLabel>
-                <Input
-                  {...field}
-                  id="memory-repository"
-                  placeholder="Every repository"
-                  autoComplete="off"
-                  spellCheck={false}
-                  disabled={saving}
-                  aria-invalid={fieldState.invalid}
-                />
-                {fieldState.invalid ? (
-                  <FieldError errors={[fieldState.error]} />
-                ) : (
-                  <FieldDescription className="text-[13px]">
-                    Optional. Add one like acme/web to use it only there.
-                  </FieldDescription>
-                )}
-              </Field>
+            {form.formState.errors.root && (
+              <FieldError errors={[form.formState.errors.root]} />
             )}
-          />
+          </FieldGroup>
           <DialogFooter>
             <Button
               type="button"
@@ -165,7 +249,7 @@ export function MemoryDialog({
               Cancel
             </Button>
             <Button type="submit" className="cursor-pointer" loading={saving}>
-              {memory ? "Save" : "Remember"}
+              {memory ? "Save changes" : "Save memory"}
             </Button>
           </DialogFooter>
         </form>

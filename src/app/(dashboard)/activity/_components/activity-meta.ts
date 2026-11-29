@@ -1,5 +1,5 @@
 import {
-  BrainIcon,
+  BookmarkIcon,
   CircleCheckIcon,
   CircleXIcon,
   LoaderCircleIcon,
@@ -16,7 +16,7 @@ export const ACTIVITY_TYPES: Record<
 > = {
   WEBHOOK: { label: "Webhook", timeLabel: "Received", icon: WebhookIcon },
   TRIGGER: { label: "Trigger", timeLabel: "Started", icon: WorkflowIcon },
-  MEMORY: { label: "Memory", timeLabel: "Saved", icon: BrainIcon },
+  MEMORY: { label: "Memory", timeLabel: "Saved", icon: BookmarkIcon },
 };
 
 export const ACTIVITY_STATUSES: Record<

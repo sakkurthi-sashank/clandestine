@@ -18,7 +18,7 @@ import {
 import { usePathname } from "next/navigation";
 import {
   Activity,
-  Brain,
+  Bookmark,
   Cable,
   Cpu,
   HelpCircle,
@@ -54,7 +54,7 @@ const topNavItems = [
   {
     title: "Memory",
     href: "/memory",
-    icon: Brain,
+    icon: Bookmark,
   },
   {
     title: "Connectors",
