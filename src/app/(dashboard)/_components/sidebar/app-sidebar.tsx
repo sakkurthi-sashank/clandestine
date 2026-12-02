@@ -52,19 +52,9 @@ const topNavItems = [
     icon: Workflow,
   },
   {
-    title: "Memory",
-    href: "/memory",
-    icon: Bookmark,
-  },
-  {
     title: "Connectors",
     href: "/connectors",
     icon: Cable,
-  },
-  {
-    title: "Providers",
-    href: "/providers",
-    icon: Cpu,
   },
 ];
 
@@ -93,6 +83,16 @@ const searchItems = [
     title: "Members",
     href: "/settings/members",
     icon: Users,
+  },
+  {
+    title: "Providers",
+    href: "/settings/providers",
+    icon: Cpu,
+  },
+  {
+    title: "Memory",
+    href: "/settings/memory",
+    icon: Bookmark,
   },
 ];
 

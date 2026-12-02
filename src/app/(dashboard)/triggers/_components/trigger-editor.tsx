@@ -640,7 +640,7 @@ function TriggerForm({
                 <FieldDescription className="text-[13px]">
                   Sessions can&apos;t start until there&apos;s a{" "}
                   {AGENTS[agent].name} provider.{" "}
-                  <Link href="/providers">Add one</Link>
+                  <Link href="/settings/providers">Add one</Link>
                 </FieldDescription>
               )}
             </Field>

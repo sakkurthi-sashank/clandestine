@@ -60,7 +60,7 @@ function attentionItems(overview: Overview): Item[] {
             title: "No provider for the agents",
             detail: "Sessions fail until there's an account to run them with.",
             ...(canManageProviders(role) && {
-              href: "/providers",
+              href: "/settings/providers",
               action: "Add one",
             }),
             tone: "bad" as const,
@@ -82,7 +82,7 @@ function attentionItems(overview: Overview): Item[] {
             icon: BookmarkIcon,
             title: `${memory.suggested} memory ${memory.suggested === 1 ? "suggestion" : "suggestions"} to review`,
             detail: "Clandestine noticed things it could remember next time.",
-            href: "/memory?view=suggestions",
+            href: "/settings/memory?view=suggestions",
             action: "Review",
             tone: "neutral" as const,
           },

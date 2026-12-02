@@ -192,7 +192,7 @@ export async function runMemoryCommand({
 }): Promise<{ reply: string; activity?: { summary: string; body: string } }> {
   const repository = connector === "github" ? incoming.repository : null;
   const where = repository ? ` in ${repository}` : "";
-  const manage = `Everything I remember is under Memory in Clandestine: ${new URL("/memory", env.NEXT_PUBLIC_BASE_URL).toString()}`;
+  const manage = `Everything I remember is under Settings → Memory in Clandestine: ${new URL("/settings/memory", env.NEXT_PUBLIC_BASE_URL).toString()}`;
   const scope: Prisma.MemoryWhereInput = {
     workspaceId,
     status: "ACTIVE",

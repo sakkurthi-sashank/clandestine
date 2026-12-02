@@ -29,7 +29,7 @@ import { Spinner } from "@/components/ui/spinner";
 import { PROVIDER_METHODS } from "@/lib/providers";
 import { cn } from "@/lib/utils";
 
-import { IconTile } from "../../_components/icon-tile";
+import { IconTile } from "../../../_components/icon-tile";
 import type { Provider } from "./types";
 
 export type ProviderAction =

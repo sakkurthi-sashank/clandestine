@@ -1,7 +1,6 @@
 import { TRPCError } from "@trpc/server";
 import { z } from "zod";
 
-import { env } from "@/env";
 import type { Prisma } from "@/generated/prisma/client";
 import { connectorIdSchema } from "@/lib/connectors";
 import {
@@ -106,7 +105,6 @@ export const memoryRouter = createTRPCRouter({
 
     return {
       workspaceId,
-      githubHandle: `@${env.GITHUB_APP_SLUG}`,
       memories: memories.map(toMemory),
     };
   }),

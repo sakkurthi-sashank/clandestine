@@ -10,12 +10,6 @@ import {
 import { useState } from "react";
 import { toast } from "sonner";
 
-import {
-  Accordion,
-  AccordionContent,
-  AccordionItem,
-  AccordionTrigger,
-} from "@/components/ui/accordion";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -39,7 +33,7 @@ import { getErrorMessage } from "@/lib/errors";
 import { MEMORY_BUDGET } from "@/lib/memory";
 import { api } from "@/trpc/react";
 
-import { PageHeader } from "../../_components/page-header";
+import { SettingsSection } from "../../_components/settings-section";
 import { DeleteMemoryDialog } from "./delete-memory-dialog";
 import { MemoryDialog } from "./memory-dialog";
 import { type MemoryAction, MemoryRow } from "./memory-row";
@@ -82,54 +76,47 @@ export function MemoryView({
 
   const data = list.data;
   const addMemory = () => setEditing({ open: true, memory: null });
-  const header = (
-    <PageHeader
+  const section = (children: React.ReactNode) => (
+    <SettingsSection
       title="Memory"
       description="Give Clandestine context to carry into future sessions."
-      action={
+      actions={
         list.isPending ? (
-          <Skeleton className="h-9 w-32" />
+          <Skeleton className="h-8 w-28" />
         ) : (
           data && (
-            <Button className="cursor-pointer" onClick={addMemory}>
+            <Button size="sm" className="cursor-pointer" onClick={addMemory}>
               <PlusIcon data-icon="inline-start" strokeWidth={1.75} />
               Add memory
             </Button>
           )
         )
       }
-    />
+    >
+      {children}
+    </SettingsSection>
   );
 
-  if (list.isPending)
-    return (
-      <>
-        {header}
-        <MemorySkeleton />
-      </>
-    );
+  if (list.isPending) return section(<MemorySkeleton />);
   if (list.error && !data)
-    return (
-      <>
-        {header}
-        <Alert variant="destructive">
-          <AlertTitle>Couldn&apos;t load memories</AlertTitle>
-          <AlertDescription className="flex flex-col items-start gap-3">
-            {getErrorMessage(list.error, "Please try again.")}
-            <Button
-              variant="outline"
-              size="sm"
-              className="cursor-pointer"
-              loading={list.isRefetching}
-              onClick={() => list.refetch()}
-            >
-              Try again
-            </Button>
-          </AlertDescription>
-        </Alert>
-      </>
+    return section(
+      <Alert variant="destructive">
+        <AlertTitle>Couldn&apos;t load memories</AlertTitle>
+        <AlertDescription className="flex flex-col items-start gap-3">
+          {getErrorMessage(list.error, "Please try again.")}
+          <Button
+            variant="outline"
+            size="sm"
+            className="cursor-pointer"
+            loading={list.isRefetching}
+            onClick={() => list.refetch()}
+          >
+            Try again
+          </Button>
+        </AlertDescription>
+      </Alert>,
     );
-  if (!data) return header;
+  if (!data) return section(null);
 
   const saved = data.memories.filter((memory) => memory.status === "ACTIVE");
   const suggestions = data.memories.filter(
@@ -157,9 +144,8 @@ export function MemoryView({
       0,
     );
 
-  return (
+  return section(
     <>
-      {header}
       <Tabs
         value={view}
         onValueChange={(value) => {
@@ -301,34 +287,6 @@ export function MemoryView({
           </AlertDescription>
         </Alert>
       )}
-      <Accordion type="single" collapsible>
-        <AccordionItem value="about">
-          <AccordionTrigger className="cursor-pointer gap-3">
-            How memory works
-          </AccordionTrigger>
-          <AccordionContent>
-            <div className="text-muted-foreground flex max-w-2xl flex-col gap-3 text-[13px] leading-6">
-              <p>
-                Saved memories are available to future sessions. Choose all
-                repositories for team-wide context, or a specific repository for
-                project conventions. Suggestions are only used after you save
-                them.
-              </p>
-              <p>
-                You can also mention {data.githubHandle} in GitHub, or
-                @Clandestine in Linear and Slack, with “remember …”. In GitHub,
-                the memory applies to that repository. Use “what do you
-                remember?” to review or “forget …” to remove a memory.
-              </p>
-              <p>
-                Memories guide Clandestine without changing its permissions.
-                Keep passwords, API keys, and tokens out of memory. When space
-                is limited, newer memories take priority.
-              </p>
-            </div>
-          </AccordionContent>
-        </AccordionItem>
-      </Accordion>
       {editing.open && (
         <MemoryDialog
           workspaceId={data.workspaceId}
@@ -351,6 +309,6 @@ export function MemoryView({
           setDeleting((current) => ({ ...current, open }))
         }
       />
-    </>
+    </>,
   );
 }

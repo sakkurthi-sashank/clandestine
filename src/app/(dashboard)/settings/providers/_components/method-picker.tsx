@@ -18,11 +18,11 @@ import {
 } from "@/lib/providers";
 import { cn } from "@/lib/utils";
 
-import { IconTile } from "../../_components/icon-tile";
+import { IconTile } from "../../../_components/icon-tile";
 import {
   segmentedClassName,
   segmentedItemClassName,
-} from "../../_components/segmented";
+} from "../../../_components/segmented";
 
 export function MethodPicker({
   agent,

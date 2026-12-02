@@ -13,7 +13,7 @@ export function MemoryCard({ memory }: { memory: Overview["memory"] }) {
   return (
     <DashboardCard
       title="Memory"
-      href={hasMemories || hasSuggestions ? "/memory" : undefined}
+      href={hasMemories || hasSuggestions ? "/settings/memory" : undefined}
       linkLabel="View all"
     >
       <div className="flex flex-1 flex-col gap-5 px-4 pb-4">
@@ -36,7 +36,7 @@ export function MemoryCard({ memory }: { memory: Overview["memory"] }) {
         </div>
         {hasSuggestions ? (
           <Link
-            href="/memory?view=suggestions"
+            href="/settings/memory?view=suggestions"
             className="bg-muted/50 hover:bg-accent focus-visible:ring-ring/50 mt-auto flex items-center justify-between gap-3 rounded-md px-3 py-2.5 transition-colors duration-150 outline-none focus-visible:ring-3"
           >
             <span className="flex min-w-0 flex-col gap-0.5">
@@ -62,7 +62,7 @@ export function MemoryCard({ memory }: { memory: Overview["memory"] }) {
             className="mt-auto cursor-pointer self-start"
             asChild
           >
-            <Link href="/memory?add=true">
+            <Link href="/settings/memory?add=true">
               <PlusIcon data-icon="inline-start" strokeWidth={1.75} />
               Add memory
             </Link>

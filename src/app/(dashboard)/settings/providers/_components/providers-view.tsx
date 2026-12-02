@@ -19,7 +19,7 @@ import { getErrorMessage } from "@/lib/errors";
 import { AGENT_IDS, AGENTS, type AgentId } from "@/lib/providers";
 import { api } from "@/trpc/react";
 
-import { PageHeader } from "../../_components/page-header";
+import { SettingsSection } from "../../_components/settings-section";
 import { AddProviderDialog } from "./add-provider-dialog";
 import { DeleteProviderDialog } from "./delete-provider-dialog";
 import { notifyProviderChecked } from "./notify-provider-result";
@@ -180,58 +180,51 @@ export function ProvidersView() {
   const data = list.data;
   const openAdd = (agent: AgentId) => setAdding({ open: true, agent });
 
-  const header = (
-    <PageHeader
+  const section = (children: React.ReactNode) => (
+    <SettingsSection
       title="Providers"
-      description="The accounts your coding agents use to reach their models. Add as many as you need, and choose a default for each agent."
-      action={
+      description="The accounts your coding agents use to reach their models. Choose a default for each agent."
+      actions={
         list.isPending ? (
-          <Skeleton className="h-9 w-32" />
+          <Skeleton className="h-8 w-28" />
         ) : (
           data?.canManage && (
             <Button
+              size="sm"
               className="cursor-pointer"
               onClick={() => openAdd("claude-code")}
             >
-              <PlusIcon strokeWidth={1.75} />
+              <PlusIcon data-icon="inline-start" strokeWidth={1.75} />
               Add provider
             </Button>
           )
         )
       }
-    />
+    >
+      {children}
+    </SettingsSection>
   );
 
-  if (list.isPending) {
-    return (
-      <>
-        {header}
-        <ProvidersSkeleton />
-      </>
-    );
-  }
+  if (list.isPending) return section(<ProvidersSkeleton />);
 
   if (list.error) {
-    return (
-      <>
-        {header}
-        <div className="border-destructive/30 bg-destructive/10 text-destructive flex flex-col gap-3 rounded-lg border p-4 text-sm sm:flex-row sm:items-center sm:justify-between">
-          {getErrorMessage(list.error, "Couldn't load your providers.")}
-          <Button
-            variant="outline"
-            size="sm"
-            className="cursor-pointer self-start sm:self-auto"
-            loading={list.isRefetching}
-            onClick={() => list.refetch()}
-          >
-            Try again
-          </Button>
-        </div>
-      </>
+    return section(
+      <div className="border-destructive/30 bg-destructive/10 text-destructive flex flex-col gap-3 rounded-lg border p-4 text-sm sm:flex-row sm:items-center sm:justify-between">
+        {getErrorMessage(list.error, "Couldn't load your providers.")}
+        <Button
+          variant="outline"
+          size="sm"
+          className="cursor-pointer self-start sm:self-auto"
+          loading={list.isRefetching}
+          onClick={() => list.refetch()}
+        >
+          Try again
+        </Button>
+      </div>,
     );
   }
 
-  if (!data) return header;
+  if (!data) return section(null);
 
   const handleAction = (provider: Provider, action: ProviderAction) => {
     const input = { workspaceId: data.workspaceId, id: provider.id };
@@ -252,10 +245,8 @@ export function ProvidersView() {
     onOpenChange: setDialogOpen,
   });
 
-  return (
+  return section(
     <>
-      {header}
-
       {data.providers.length === 0 ? (
         <EmptyProviders canManage={data.canManage} onAdd={openAdd} />
       ) : (
@@ -298,6 +289,6 @@ export function ProvidersView() {
           <DeleteProviderDialog {...dialogProps("delete")} />
         </>
       )}
-    </>
+    </>,
   );
 }

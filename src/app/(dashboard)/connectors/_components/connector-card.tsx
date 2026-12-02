@@ -14,24 +14,6 @@ import type { Connector } from "@/lib/connectors";
 import { IconTile } from "../../_components/icon-tile";
 import type { ConnectorConnection } from "./types";
 
-function StatusBadge({ status }: { status: ConnectorConnection["status"] }) {
-  if (status === "EXPIRED") {
-    return (
-      <Badge variant="destructive">
-        <TriangleAlertIcon strokeWidth={1.75} />
-        Access expired
-      </Badge>
-    );
-  }
-
-  return (
-    <Badge variant="outline">
-      <span aria-hidden className="bg-primary size-1.5 rounded-full" />
-      Connected
-    </Badge>
-  );
-}
-
 export function ConnectorCard({
   connector,
   status,
@@ -54,7 +36,12 @@ export function ConnectorCard({
       <CardContent className="flex flex-col gap-1">
         <div className="flex items-center gap-2">
           <CardTitle>{name}</CardTitle>
-          {status && <StatusBadge status={status} />}
+          {status === "EXPIRED" && (
+            <Badge variant="destructive">
+              <TriangleAlertIcon strokeWidth={1.75} />
+              Access expired
+            </Badge>
+          )}
         </div>
         <CardDescription className="line-clamp-2 min-h-10 text-[13px] leading-5">
           {description}

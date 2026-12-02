@@ -30,7 +30,7 @@ export function setupSteps(setup: Overview["setup"]) {
       title: "Add a provider",
       detail: "The Claude Code or Codex account sessions run with.",
       done: setup.hasProvider,
-      href: "/providers",
+      href: "/settings/providers",
       action: "Add provider",
       allowed: canManageProviders,
     },

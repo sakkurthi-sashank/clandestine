@@ -26,6 +26,7 @@ import { GoogleIcon } from "@/components/ui/icons/google";
 import { env } from "@/env";
 import { useRouter } from "next/navigation";
 import { authClient } from "@/lib/auth-client";
+import { getErrorMessage } from "@/lib/errors";
 import React from "react";
 import { MailIcon } from "lucide-react";
 
@@ -59,6 +60,13 @@ export function SignInForm({
       await authClient.signIn.social({
         provider: "google",
         callbackURL: env.NEXT_PUBLIC_BASE_URL,
+      });
+    } catch (error) {
+      form.setError("root", {
+        message: getErrorMessage(
+          error,
+          "Couldn't reach the sign-in server. Please try again.",
+        ),
       });
     } finally {
       setIsLoading(false);

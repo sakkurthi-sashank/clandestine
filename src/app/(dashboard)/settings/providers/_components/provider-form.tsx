@@ -49,7 +49,7 @@ import { SecretInput } from "./secret-input";
 import {
   segmentedClassName,
   segmentedItemClassName,
-} from "../../_components/segmented";
+} from "../../../_components/segmented";
 
 const MAX_UPLOAD_BYTES = 20_000;
 
