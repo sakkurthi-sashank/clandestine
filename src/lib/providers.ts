@@ -81,7 +81,7 @@ function rejectPrefixes(prefixes: readonly (readonly [string, string])[]) {
 
 const SUBSCRIPTION_TOKEN = [
   "sk-ant-oat",
-  "This is a Claude subscription token. Anthropic doesn't allow saving those outside Claude Code, so use an API key from the Claude Console instead.",
+  "This is a Claude subscription token. Choose Claude subscription instead.",
 ] as const;
 
 const ANTHROPIC_KEY = [
@@ -98,6 +98,16 @@ const OPENROUTER_KEY = [
   "sk-or-",
   "This is an OpenRouter key. Choose Custom endpoint instead.",
 ] as const;
+
+export const chatgptLoginSchema = z.object({
+  auth_mode: z.literal("chatgpt").optional(),
+  tokens: z.object({
+    id_token: z.string().min(1),
+    access_token: z.string().min(1),
+    refresh_token: z.string().min(1),
+    account_id: z.string().optional(),
+  }),
+});
 
 const httpsUrl = z
   .url({
@@ -146,6 +156,13 @@ export function parseJson(value: string): unknown {
   }
 }
 
+const chatgptLogin = z
+  .string()
+  .refine(
+    (value) => chatgptLoginSchema.safeParse(parseJson(value)).success,
+    "Paste the whole auth.json from a Codex signed in with ChatGPT, including the braces.",
+  );
+
 const serviceAccountKey = z
   .string()
   .refine(
@@ -181,6 +198,41 @@ export const PROVIDER_METHODS = {
           ...OPENAI_KEYS,
           OPENROUTER_KEY,
         ]),
+      },
+    ],
+  }),
+  "claude-subscription": defineMethod({
+    agent: "claude-code",
+    name: "Claude subscription",
+    summary: "Use a Pro, Max, Team or Enterprise plan's Claude Code usage.",
+    icon: ClaudeIcon,
+    defaultName: "Claude",
+    issuer: "your Claude account",
+    help: "Run claude setup-token on your computer and paste the token it prints. It lasts a year, and sessions count against the plan limits of whoever created it.",
+    helpLink: {
+      label: "Long-lived token guide",
+      href: "https://code.claude.com/docs/en/authentication",
+    },
+    fields: [
+      {
+        name: "oauthToken",
+        label: "OAuth token",
+        secret: true,
+        placeholder: "sk-ant-oat01-…",
+        schema: z
+          .string()
+          .refine(
+            (value) => !value.startsWith("sk-ant-api"),
+            "This is an API key. Choose Anthropic API key instead.",
+          )
+          .pipe(
+            z
+              .string()
+              .startsWith(
+                "sk-ant-oat",
+                "Tokens from claude setup-token start with sk-ant-oat.",
+              ),
+          ),
       },
     ],
   }),
@@ -430,6 +482,30 @@ export const PROVIDER_METHODS = {
           .pipe(
             z.string().startsWith("at-", "Codex access tokens start with at-."),
           ),
+      },
+    ],
+  }),
+  "chatgpt-login": defineMethod({
+    agent: "codex",
+    name: "ChatGPT login",
+    summary: "Use a Plus or Pro plan by signing in to Codex.",
+    icon: OpenAIIcon,
+    defaultName: "ChatGPT",
+    issuer: "your ChatGPT account",
+    help: "Run CODEX_HOME=~/.codex-clandestine codex login --device-auth on your computer, then paste ~/.codex-clandestine/auth.json. A separate login keeps your own Codex signed in, and sessions save refreshed tokens back here.",
+    helpLink: {
+      label: "Codex auth in CI guide",
+      href: "https://learn.chatgpt.com/docs/auth/ci-cd-auth",
+    },
+    fields: [
+      {
+        name: "authJson",
+        label: "auth.json",
+        type: "multiline",
+        secret: true,
+        placeholder: '{\n  "auth_mode": "chatgpt",\n  …\n}',
+        upload: ".json,application/json",
+        schema: chatgptLogin,
       },
     ],
   }),

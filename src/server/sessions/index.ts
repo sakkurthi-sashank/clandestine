@@ -20,7 +20,7 @@ import {
 import type { IncomingTrigger } from "@/server/connectors/types";
 import { db } from "@/server/db";
 import { memoriesForSession, saveSuggestions } from "@/server/memory";
-import { getProviderRuntime } from "@/server/providers";
+import { getProviderRuntime, renewProvider } from "@/server/providers";
 import type { ResolvedTrigger } from "@/server/triggers";
 
 import { AGENT_RUNNERS, type AgentResult } from "./agents";
@@ -657,6 +657,17 @@ async function readTurn(
   }
 
   const result = await AGENT_RUNNERS[snapshot.agent].read(sandbox, dir);
+  await renewProvider(
+    session.workspaceId,
+    snapshot.agent,
+    snapshot.providerId ?? undefined,
+    (path) => readOutput(sandbox, `cat ${quote(path)} 2>/dev/null`),
+  ).catch((error: unknown) =>
+    console.error(
+      `Couldn't save refreshed credentials for ${session.id}`,
+      error,
+    ),
+  );
   const suggestions = await readOutput(
     sandbox,
     `cat ${quote(MEMORY_FILE)} 2>/dev/null; : > ${quote(MEMORY_FILE)}`,

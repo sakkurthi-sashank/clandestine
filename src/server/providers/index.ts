@@ -67,7 +67,7 @@ export async function openProviderValues({
   };
 }
 
-export async function getProviderRuntime(
+async function findProvider(
   workspaceId: string,
   agent: AgentId,
   providerId?: string,
@@ -76,12 +76,46 @@ export async function getProviderRuntime(
     where: providerId
       ? { id: providerId, workspaceId, agent }
       : { workspaceId, agent, isDefault: true },
-    select: { method: true, settings: true, secrets: true },
+    select: { id: true, method: true, settings: true, secrets: true },
   });
   const method = providerMethodIdSchema.safeParse(provider?.method);
-  if (!provider || !method.success) return null;
+  return provider && method.success
+    ? { ...provider, method: method.data }
+    : null;
+}
 
-  return getProviderHandler(method.data).runtime(
+export async function getProviderRuntime(
+  workspaceId: string,
+  agent: AgentId,
+  providerId?: string,
+) {
+  const provider = await findProvider(workspaceId, agent, providerId);
+  if (!provider) return null;
+
+  return getProviderHandler(provider.method).runtime(
     await openProviderValues(provider),
   );
+}
+
+export async function renewProvider(
+  workspaceId: string,
+  agent: AgentId,
+  providerId: string | undefined,
+  readFile: (path: string) => Promise<string>,
+) {
+  const provider = await findProvider(workspaceId, agent, providerId);
+  const renew = provider && getProviderHandler(provider.method).renew;
+  if (!renew) return;
+
+  const values = renew.apply(
+    await openProviderValues(provider),
+    await readFile(renew.path),
+  );
+  if (!values) return;
+
+  const { secrets } = await sealProviderValues(provider.method, values);
+  await db.provider.update({
+    where: { id: provider.id },
+    data: { secrets },
+  });
 }

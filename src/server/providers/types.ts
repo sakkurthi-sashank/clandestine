@@ -20,6 +20,7 @@ export type ProviderHandler<V = Record<string, string>> = {
   hint(values: V): string;
   check(values: V): Promise<ProviderCheck>;
   runtime(values: V): ProviderRuntime;
+  renew?: { path: string; apply(values: V, content: string): V | null };
 };
 
 export type ProviderHandlers<Ids extends ProviderMethodId> = {

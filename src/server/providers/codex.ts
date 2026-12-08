@@ -1,3 +1,6 @@
+import { chatgptLoginSchema, parseJson } from "@/lib/providers";
+import { HOME } from "@/server/sessions/sandbox";
+
 import {
   PROBE_MODEL,
   checkCredentials,
@@ -5,6 +8,24 @@ import {
   maskSecret,
 } from "./check";
 import type { ProviderHandlers, ProviderRuntime } from "./types";
+
+const CODEX_AUTH_PATH = `${HOME}/.codex/auth.json`;
+
+function readLogin(json: string) {
+  return chatgptLoginSchema.parse(parseJson(json));
+}
+
+function loginEmail(idToken: string) {
+  const claims = parseJson(
+    Buffer.from(idToken.split(".")[1] ?? "", "base64url").toString(),
+  );
+  return typeof claims === "object" &&
+    claims !== null &&
+    "email" in claims &&
+    typeof claims.email === "string"
+    ? claims.email
+    : null;
+}
 
 const responsesProbe = {
   headers: { "content-type": "application/json" },
@@ -45,7 +66,11 @@ function customProvider({
 }
 
 export const codex: ProviderHandlers<
-  "openai-api-key" | "chatgpt-access-token" | "azure-openai" | "openai-gateway"
+  | "openai-api-key"
+  | "chatgpt-access-token"
+  | "chatgpt-login"
+  | "azure-openai"
+  | "openai-gateway"
 > = {
   "openai-api-key": {
     hint: ({ apiKey }) => maskSecret(apiKey),
@@ -70,6 +95,34 @@ export const codex: ProviderHandlers<
     runtime: ({ accessToken }) => ({
       env: { CODEX_ACCESS_TOKEN: accessToken },
     }),
+  },
+  "chatgpt-login": {
+    hint: ({ authJson }) => {
+      const { tokens } = readLogin(authJson);
+      return loginEmail(tokens.id_token) ?? maskSecret(tokens.refresh_token);
+    },
+    check: async () => ({
+      status: "UNVERIFIED",
+      message:
+        "ChatGPT logins only work inside Codex, so this one is checked when a session first uses it.",
+    }),
+    runtime: ({ authJson }) => ({
+      env: {},
+      files: [{ path: CODEX_AUTH_PATH, content: authJson }],
+      args: ["-c", 'cli_auth_credentials_store="file"'],
+    }),
+    renew: {
+      path: CODEX_AUTH_PATH,
+      apply: (values, content) => {
+        const next = chatgptLoginSchema.safeParse(parseJson(content));
+        const current = readLogin(values.authJson).tokens;
+        return next.success &&
+          next.data.tokens.refresh_token !== current.refresh_token &&
+          next.data.tokens.account_id === current.account_id
+          ? { ...values, authJson: content.trim() }
+          : null;
+      },
+    },
   },
   "azure-openai": {
     hint: ({ apiKey }) => maskSecret(apiKey),

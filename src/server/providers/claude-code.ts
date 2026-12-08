@@ -76,6 +76,7 @@ async function checkBedrock({
 
 export const claudeCode: ProviderHandlers<
   | "anthropic-api-key"
+  | "claude-subscription"
   | "amazon-bedrock"
   | "google-vertex"
   | "microsoft-foundry"
@@ -93,6 +94,17 @@ export const claudeCode: ProviderHandlers<
         },
       }),
     runtime: ({ apiKey }) => ({ env: { ANTHROPIC_API_KEY: apiKey } }),
+  },
+  "claude-subscription": {
+    hint: ({ oauthToken }) => maskSecret(oauthToken),
+    check: async () => ({
+      status: "UNVERIFIED",
+      message:
+        "Subscription tokens only work inside Claude Code, so this one is checked when a session first uses it.",
+    }),
+    runtime: ({ oauthToken }) => ({
+      env: { CLAUDE_CODE_OAUTH_TOKEN: oauthToken },
+    }),
   },
   "amazon-bedrock": {
     hint: ({ credentials, apiKey, accessKeyId }) =>
